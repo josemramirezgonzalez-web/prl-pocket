@@ -1,0 +1,468 @@
+/* Motor de INERCO PRL Pocket. No hace falta tocar este archivo para añadir contenido:
+   el contenido está en data/. */
+(function () {
+  'use strict';
+  const $ = (s, el) => (el || document).querySelector(s);
+  const esc = MD.esc;
+  const view = $('#view');
+  const P = window.PRL;
+
+  /* ---------- Índices ---------- */
+  const FICHAS = {};
+  P.modulos.forEach((m) => (m.fichas || []).forEach((f) => { f.modulo = m.id; FICHAS[f.id] = f; }));
+  const MODS = Object.fromEntries(P.modulos.map((m) => [m.id, m]));
+  const LISTAS = Object.fromEntries(P.checklists.map((c) => [c.id, c]));
+  const TIPOS = {
+    ley: ['t-ley', 'Legislación'],
+    tecnica: ['t-tec', 'Recomendación técnica'],
+    empresa: ['t-emp', 'Verificar con la empresa']
+  };
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  const INDICE = [];
+  Object.values(FICHAS).forEach((f) => INDICE.push({
+    tipo: 'ficha', id: f.id, titulo: f.titulo, sub: MODS[f.modulo].titulo, href: '#/f/' + f.id,
+    t: norm(f.titulo + ' ' + (f.resumen || '')), c: norm(MD.plain(f.texto)), raw: MD.plain(f.texto)
+  }));
+  P.glosario.forEach((g) => INDICE.push({
+    tipo: 'glosario', id: g.t, titulo: g.t, sub: 'Glosario', href: '#/glosario/' + encodeURIComponent(g.t),
+    t: norm(g.t + ' ' + (g.l || '')), c: norm(g.d), raw: g.d
+  }));
+  P.checklists.forEach((c) => {
+    const items = c.grupos.flatMap((g) => g.items.map((i) => i[1])).join(' · ');
+    INDICE.push({ tipo: 'lista', id: c.id, titulo: c.titulo, sub: 'Checklist', href: '#/c/' + c.id, t: norm(c.titulo + ' ' + c.descripcion), c: norm(items), raw: items });
+  });
+
+  function buscar(q) {
+    const terms = norm(q).split(/\s+/).filter((x) => x.length > 1);
+    if (!terms.length) return [];
+    const res = [];
+    for (const it of INDICE) {
+      let score = 0, ok = true;
+      for (const t of terms) {
+        const inT = it.t.includes(t), inC = it.c.includes(t);
+        if (!inT && !inC) { ok = false; break; }
+        score += inT ? 10 : 1;
+      }
+      if (ok) {
+        if (norm(it.titulo).startsWith(terms[0])) score += 5;
+        res.push({ it, score, snip: snippet(it.raw, terms[0]) });
+      }
+    }
+    return res.sort((a, b) => b.score - a.score).slice(0, 60);
+  }
+  function snippet(raw, term) {
+    const n = norm(raw), i = n.indexOf(term);
+    if (i < 0) return raw.slice(0, 110) + (raw.length > 110 ? '…' : '');
+    const a = Math.max(0, i - 50);
+    return (a ? '…' : '') + raw.slice(a, i + 80) + '…';
+  }
+  function marcar(texto, q) {
+    let h = esc(texto);
+    norm(q).split(/\s+/).filter((x) => x.length > 1).forEach((t) => {
+      // resaltado aproximado sin tildes
+      const re = new RegExp('(' + t.split('').map((ch) => ({ a: '[aáà]', e: '[eéè]', i: '[iíì]', o: '[oóò]', u: '[uúüù]', n: '[nñ]' }[ch] || ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('') + ')', 'gi');
+      h = h.replace(re, '<mark>$1</mark>');
+    });
+    return h;
+  }
+
+  /* ---------- Utilidades de interfaz ---------- */
+  function setTitle(t, back) {
+    $('#title').textContent = t;
+    $('#btn-back').hidden = !back;
+    document.title = t === 'PRL Pocket' ? 'INERCO PRL Pocket' : t + ' · PRL Pocket';
+  }
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 2200);
+  }
+  function chips(tipos) {
+    return (tipos || []).map((t) => TIPOS[t] ? '<span class="chip ' + TIPOS[t][0] + '">' + TIPOS[t][1] + '</span>' : '').join('');
+  }
+  function navActivo(key) {
+    document.querySelectorAll('.bottomnav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === key));
+  }
+  function descargar(nombre, contenido, tipo) {
+    const blob = new Blob([contenido], { type: tipo });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  const hoyISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const fmtFecha = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+  const sello = () => hoyISO();
+  async function toggleFav(tipo, id, titulo) {
+    const f = await DB.get('favoritos', id);
+    if (f) { await DB.del('favoritos', id); toast('Quitado de favoritos'); return false; }
+    await DB.put('favoritos', { id, tipo, titulo, ts: Date.now() }); toast('Añadido a favoritos'); return true;
+  }
+  async function registrar(tipo, id, titulo) {
+    await DB.put('historial', { id, tipo, titulo, ts: Date.now() });
+    const h = await DB.all('historial');
+    if (h.length > 40) { h.sort((a, b) => a.ts - b.ts); for (const x of h.slice(0, h.length - 40)) await DB.del('historial', x.id); }
+  }
+  function hrefDe(x) {
+    if (x.tipo === 'ficha') return '#/f/' + x.id;
+    if (x.tipo === 'lista') return '#/c/' + x.id;
+    if (x.tipo === 'glosario') return '#/glosario/' + encodeURIComponent(x.id);
+    return '#/';
+  }
+  function filaEnlace(href, titulo, sub) {
+    return '<a class="row" href="' + href + '"><span class="row-t">' + esc(titulo) + '</span>' + (sub ? '<span class="row-s">' + esc(sub) + '</span>' : '') + '</a>';
+  }
+
+  /* ---------- Vistas ---------- */
+  const V = {};
+
+  V.inicio = async () => {
+    setTitle('PRL Pocket', false); navActivo('inicio');
+    const [favs, hist] = await Promise.all([DB.all('favoritos'), DB.all('historial')]);
+    favs.sort((a, b) => b.ts - a.ts); hist.sort((a, b) => b.ts - a.ts);
+    const tiles = P.modulos.map((m) => '<a class="tile" href="#/m/' + m.id + '"><span class="tile-i">' + m.icono + '</span><span class="tile-t">' + esc(m.titulo) + '</span><span class="tile-n">' + m.fichas.length + ' fichas</span></a>').join('')
+      + '<a class="tile" href="#/checklists"><span class="tile-i">☑</span><span class="tile-t">Checklists</span><span class="tile-n">' + P.checklists.length + ' listas</span></a>'
+      + '<a class="tile" href="#/diario"><span class="tile-i">✎</span><span class="tile-t">Diario FCT</span><span class="tile-n">Registro local</span></a>'
+      + '<a class="tile" href="#/glosario"><span class="tile-i">Az</span><span class="tile-t">Glosario</span><span class="tile-n">' + P.glosario.length + ' términos</span></a>';
+    view.innerHTML =
+      '<form class="search-home" id="f-home" role="search"><input id="q-home" type="search" placeholder="Buscar en fichas, glosario y listas" autocomplete="off" enterkeyhint="search"><button class="btn">Buscar</button></form>' +
+      '<div class="grid">' + tiles + '</div>' +
+      '<section class="card"><h2>Favoritos</h2>' + (favs.length ? favs.slice(0, 6).map((x) => filaEnlace(hrefDe(x), x.titulo, x.tipo === 'ficha' ? 'Ficha' : x.tipo === 'lista' ? 'Checklist' : 'Glosario')).join('') + (favs.length > 6 ? '<a class="more" href="#/favoritos">Ver todos (' + favs.length + ')</a>' : '') : '<p class="muted">Pulsa ☆ en cualquier ficha para guardarla aquí.</p>') + '</section>' +
+      '<section class="card"><h2>Últimas consultas</h2>' + (hist.length ? hist.slice(0, 6).map((x) => filaEnlace(hrefDe(x), x.titulo, new Date(x.ts).toLocaleDateString('es-ES'))).join('') + '<a class="more" href="#/historial">Ver historial</a>' : '<p class="muted">Aún no has consultado ninguna ficha.</p>') + '</section>' +
+      '<section class="card leyenda"><h2>Cómo leer las fichas</h2><p>' + chips(['ley']) + ' obligación recogida en una norma. ' + chips(['tecnica']) + ' criterio técnico (NTP, guías del INSST, normas UNE). ' + chips(['empresa']) + ' depende del procedimiento interno, el permiso de trabajo o las instrucciones de la empresa y del fabricante.</p><p class="muted small">Contenido de consulta y aprendizaje, versión ' + P.version + ' (' + P.fechaContenido + '). No sustituye a la evaluación de riesgos, a los procedimientos de la empresa ni al criterio del técnico competente.</p></section>';
+    $('#f-home').addEventListener('submit', (e) => { e.preventDefault(); location.hash = '#/buscar/' + encodeURIComponent($('#q-home').value); });
+  };
+
+  V.modulo = async (id) => {
+    const m = MODS[id]; if (!m) return V.noexiste();
+    setTitle(m.titulo, true); navActivo('inicio');
+    view.innerHTML = '<section class="intro"><p>' + esc(m.descripcion) + '</p></section>' +
+      '<div class="list">' + m.fichas.map((f) => '<a class="item" href="#/f/' + f.id + '"><span class="item-t">' + esc(f.titulo) + '</span><span class="item-s">' + esc(f.resumen || '') + '</span><span class="chips">' + chips(f.tipos) + '</span></a>').join('') + '</div>' +
+      (m.listas ? '<section class="card"><h2>Checklists relacionadas</h2>' + m.listas.map((l) => LISTAS[l] ? filaEnlace('#/c/' + l, LISTAS[l].titulo) : '').join('') + '</section>' : '');
+  };
+
+  V.ficha = async (id) => {
+    const f = FICHAS[id]; if (!f) return V.noexiste();
+    const m = MODS[f.modulo];
+    setTitle(m.titulo, true); navActivo('inicio');
+    const fav = await DB.get('favoritos', id);
+    const normas = (f.normas || []).map((k) => {
+      const n = P.normas[k]; if (!n) return '<li>' + esc(k) + ' <span class="badge b-no">no catalogada</span></li>';
+      return '<li>' + esc(n.cita) + ' <span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : 'b-no">no verificada') + '</span></li>';
+    }).join('');
+    const idx = m.fichas.indexOf(f), prev = m.fichas[idx - 1], next = m.fichas[idx + 1];
+    view.innerHTML = '<article class="ficha">' +
+      '<div class="ficha-h"><h2>' + esc(f.titulo) + '</h2><button class="fav ' + (fav ? 'on' : '') + '" id="b-fav" aria-label="Favorito">' + (fav ? '★' : '☆') + '</button></div>' +
+      '<div class="chips">' + chips(f.tipos) + '</div>' +
+      (f.resumen ? '<p class="lead">' + esc(f.resumen) + '</p>' : '') +
+      '<div class="md">' + MD.render(f.texto) + '</div>' +
+      (normas ? '<section class="refs"><h3>Normativa y referencias citadas</h3><ul>' + normas + '</ul><p class="muted small">«No verificada»: comprueba la versión consolidada en www.boe.es antes de citarla en un informe.</p></section>' : '') +
+      (f.listas ? '<section class="refs"><h3>Checklists</h3>' + f.listas.map((l) => LISTAS[l] ? filaEnlace('#/c/' + l, LISTAS[l].titulo) : '').join('') + '</section>' : '') +
+      '<nav class="pager">' + (prev ? '<a class="btn ghost" href="#/f/' + prev.id + '">‹ Anterior</a>' : '<span></span>') + (next ? '<a class="btn ghost" href="#/f/' + next.id + '">Siguiente ›</a>' : '<span></span>') + '</nav>' +
+      '</article>';
+    $('#b-fav').addEventListener('click', async (e) => {
+      const on = await toggleFav('ficha', id, f.titulo);
+      e.target.classList.toggle('on', on); e.target.textContent = on ? '★' : '☆';
+    });
+    registrar('ficha', id, f.titulo);
+  };
+
+  V.buscar = async (q) => {
+    q = q || '';
+    setTitle('Buscar', false); navActivo('buscar');
+    view.innerHTML = '<form class="search-home" id="f-q" role="search"><input id="q" type="search" placeholder="Ej.: consignación, arnés, simulacro, CAE" value="' + esc(q) + '" autocomplete="off" enterkeyhint="search"></form><div id="res"></div>';
+    const input = $('#q'), res = $('#res');
+    const pintar = () => {
+      const v = input.value.trim();
+      if (v.length < 2) { res.innerHTML = '<p class="muted pad">Escribe al menos dos letras. La búsqueda funciona sin conexión y no distingue tildes.</p>'; return; }
+      const r = buscar(v);
+      res.innerHTML = '<p class="muted pad">' + r.length + ' resultado' + (r.length === 1 ? '' : 's') + '</p>' + r.map(({ it, snip }) =>
+        '<a class="item" href="' + it.href + '"><span class="item-t">' + marcar(it.titulo, v) + '</span><span class="item-k">' + esc(it.sub) + '</span><span class="item-s">' + marcar(snip, v) + '</span></a>').join('');
+    };
+    input.addEventListener('input', () => { pintar(); history.replaceState(null, '', '#/buscar/' + encodeURIComponent(input.value)); });
+    $('#f-q').addEventListener('submit', (e) => { e.preventDefault(); input.blur(); });
+    pintar();
+    if (!q) input.focus();
+  };
+
+  V.glosario = async (term) => {
+    setTitle('Glosario', true); navActivo('mas');
+    term = term ? decodeURIComponent(term) : '';
+    const lista = P.glosario.slice().sort((a, b) => norm(a.t).localeCompare(norm(b.t)));
+    view.innerHTML = '<form class="search-home" id="f-g"><input id="qg" type="search" placeholder="Filtrar término o sigla" autocomplete="off" value=""></form><div id="gl" class="glos"></div>';
+    const inp = $('#qg'), gl = $('#gl');
+    const pintar = () => {
+      const q = norm(inp.value);
+      const r = lista.filter((g) => !q || norm(g.t + ' ' + (g.l || '') + ' ' + g.d).includes(q));
+      gl.innerHTML = r.length ? r.map((g) => '<div class="gterm' + (g.t === term ? ' on' : '') + '" id="g-' + encodeURIComponent(g.t) + '"><div class="gt"><strong>' + esc(g.t) + '</strong>' + (g.l ? ' <span class="muted">' + esc(g.l) + '</span>' : '') + '</div><div class="gd">' + MD.render(g.d) + '</div></div>').join('') : '<p class="muted pad">Sin resultados.</p>';
+    };
+    inp.addEventListener('input', pintar);
+    $('#f-g').addEventListener('submit', (e) => { e.preventDefault(); inp.blur(); });
+    pintar();
+    if (term) {
+      const el = document.getElementById('g-' + encodeURIComponent(term));
+      if (el) { el.scrollIntoView({ block: 'center' }); registrar('glosario', term, term); }
+    }
+  };
+
+  V.checklists = async () => {
+    setTitle('Checklists', false); navActivo('checklists');
+    const estados = Object.fromEntries((await DB.all('listas')).map((x) => [x.id, x]));
+    view.innerHTML = '<section class="intro"><p>Listas de comprobación de apoyo. Se guardan solo en este teléfono. Adáptalas siempre al procedimiento y a los formatos de la empresa.</p></section><div class="list">' +
+      P.checklists.map((c) => {
+        const total = c.grupos.reduce((n, g) => n + g.items.length, 0);
+        const hechos = estados[c.id] ? Object.values(estados[c.id].marcados || {}).filter(Boolean).length : 0;
+        return '<a class="item" href="#/c/' + c.id + '"><span class="item-t">' + esc(c.titulo) + '</span><span class="item-s">' + esc(c.descripcion) + '</span><span class="prog"><span class="bar"><i data-w="' + Math.round(100 * hechos / total) + '"></i></span>' + hechos + '/' + total + '</span></a>';
+      }).join('') + '</div>' +
+      '<section class="card"><h2>Registro de medidas correctoras</h2><p class="muted">Para el seguimiento de medidas con responsable, plazo y estado.</p><a class="btn" href="#/medidas">Abrir registro</a></section>';
+    anchos();
+  };
+  function anchos() { document.querySelectorAll('.bar i[data-w]').forEach((i) => { i.style.width = i.dataset.w + '%'; }); }
+
+  V.lista = async (id) => {
+    const c = LISTAS[id]; if (!c) return V.noexiste();
+    setTitle('Checklist', true); navActivo('checklists');
+    const st = (await DB.get('listas', id)) || { id, marcados: {}, notas: '', ts: 0 };
+    const fav = await DB.get('favoritos', id);
+    const total = c.grupos.reduce((n, g) => n + g.items.length, 0);
+    view.innerHTML = '<article class="ficha"><div class="ficha-h"><h2>' + esc(c.titulo) + '</h2><button class="fav ' + (fav ? 'on' : '') + '" id="b-fav">' + (fav ? '★' : '☆') + '</button></div>' +
+      '<p class="lead">' + esc(c.descripcion) + '</p>' +
+      (c.aviso ? '<div class="callout c-emp"><span class="ctag">Verificar con la empresa</span>' + esc(c.aviso) + '</div>' : '') +
+      '<div class="prog big"><span class="bar"><i id="pbar"></i></span><span id="pnum"></span></div>' +
+      c.grupos.map((g) => '<h3 class="grp">' + esc(g.titulo) + '</h3><ul class="checks">' + g.items.map(([iid, txt]) =>
+        '<li><label><input type="checkbox" data-i="' + iid + '"' + (st.marcados[iid] ? ' checked' : '') + '><span>' + esc(txt) + '</span></label></li>').join('') + '</ul>').join('') +
+      '<label class="fld"><span>Notas (sin nombres de clientes, instalaciones ni personas)</span><textarea id="notas" rows="4">' + esc(st.notas || '') + '</textarea></label>' +
+      '<p class="muted small" id="ult">' + (st.ts ? 'Última modificación: ' + new Date(st.ts).toLocaleString('es-ES') : '') + '</p>' +
+      '<div class="actions"><button class="btn ghost" id="b-reset">Reiniciar lista</button><button class="btn ghost" id="b-md">Exportar (.md)</button></div></article>';
+    const pintarProg = () => {
+      const n = Object.values(st.marcados).filter(Boolean).length;
+      $('#pbar').style.width = Math.round(100 * n / total) + '%'; $('#pnum').textContent = n + ' de ' + total;
+    };
+    const guardar = async () => { st.ts = Date.now(); await DB.put('listas', st); $('#ult').textContent = 'Última modificación: ' + new Date(st.ts).toLocaleString('es-ES'); };
+    pintarProg();
+    view.querySelectorAll('input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => { st.marcados[cb.dataset.i] = cb.checked; pintarProg(); guardar(); }));
+    let tNotas; $('#notas').addEventListener('input', (e) => { st.notas = e.target.value; clearTimeout(tNotas); tNotas = setTimeout(guardar, 400); });
+    $('#b-reset').addEventListener('click', async () => {
+      if (!confirm('¿Desmarcar todos los elementos? Las notas se conservan.')) return;
+      st.marcados = {}; view.querySelectorAll('input[type=checkbox]').forEach((cb) => { cb.checked = false; }); pintarProg(); await guardar(); toast('Lista reiniciada');
+    });
+    $('#b-md').addEventListener('click', () => {
+      let md = '# ' + c.titulo + '\n\nFecha: ' + fmtFecha(hoyISO()) + '\n\n';
+      c.grupos.forEach((g) => { md += '## ' + g.titulo + '\n\n' + g.items.map(([iid, t]) => '- [' + (st.marcados[iid] ? 'x' : ' ') + '] ' + t).join('\n') + '\n\n'; });
+      if (st.notas) md += '## Notas\n\n' + st.notas + '\n';
+      descargar('checklist_' + id + '_' + sello() + '.md', md, 'text/markdown;charset=utf-8');
+    });
+    $('#b-fav').addEventListener('click', async (e) => { const on = await toggleFav('lista', id, c.titulo); e.target.classList.toggle('on', on); e.target.textContent = on ? '★' : '☆'; });
+    registrar('lista', id, c.titulo);
+  };
+
+  /* ---------- Formularios genéricos: diario y medidas ---------- */
+  const CAMPOS = {
+    diario: [
+      ['fecha', 'Fecha', 'date'], ['horas', 'Horas de la jornada', 'number'], ['ra', 'Resultado de aprendizaje (p. ej. RA 5, 5a)', 'text'],
+      ['actividad', 'Actividad realizada', 'area'], ['conocimientos', 'Conocimientos adquiridos', 'area'],
+      ['aspectos', 'Aspectos preventivos observados', 'area'], ['dudas', 'Dudas técnicas', 'area'],
+      ['reflexion', 'Reflexión personal', 'area'], ['ideasPI', 'Ideas para el Proyecto Integrado', 'area']
+    ],
+    medidas: [
+      ['fecha', 'Fecha de detección', 'date'], ['origen', 'Origen (visita, inspección, simulacro, incidente…)', 'text'],
+      ['descripcion', 'Deficiencia y medida propuesta', 'area'], ['responsable', 'Responsable (cargo, no nombre)', 'text'],
+      ['plazo', 'Plazo', 'date'], ['estado', 'Estado', 'select', ['Pendiente', 'En curso', 'Realizada', 'Verificada eficaz', 'Descartada']],
+      ['notas', 'Comprobación de eficacia / notas', 'area']
+    ]
+  };
+  const TITULOS = { diario: ['Diario FCT', 'Entrada del diario'], medidas: ['Medidas correctoras', 'Medida correctora'] };
+
+  V.diario = async () => {
+    setTitle('Diario FCT', false); navActivo('diario');
+    const filas = (await DB.all('diario')).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id);
+    const horas = filas.reduce((n, f) => n + (parseFloat(f.horas) || 0), 0);
+    const objetivo = 260, pct = Math.min(100, Math.round(100 * horas / objetivo));
+    view.innerHTML = '<section class="card"><h2>Horas registradas</h2><div class="prog big"><span class="bar"><i data-w="' + pct + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + objetivo + ' h</span></div><p class="muted small">Quedan ' + Math.max(0, objetivo - horas).toLocaleString('es-ES') + ' h. Solo cuentan las horas que anotas en cada entrada.</p></section>' +
+      '<div class="actions"><a class="btn" href="#/diario/nuevo">+ Nueva entrada</a><a class="btn ghost" href="#/copia">Exportar</a></div>' +
+      '<div class="callout c-avi"><span class="ctag">Confidencialidad</span>No anotes nombres de clientes, parques, ubicaciones, trabajadores ni documentación interna. Usa descripciones genéricas («un parque eólico», «la contrata de mantenimiento»).</div>' +
+      '<div class="list">' + (filas.length ? filas.map((f) => '<a class="item" href="#/diario/' + f.id + '"><span class="item-t">' + fmtFecha(f.fecha) + (f.horas ? ' · ' + esc(f.horas) + ' h' : '') + (f.ra ? ' · ' + esc(f.ra) : '') + '</span><span class="item-s">' + esc((f.actividad || '').slice(0, 140)) + '</span></a>').join('') : '<p class="muted pad">Todavía no hay entradas.</p>') + '</div>';
+    anchos();
+  };
+
+  V.medidas = async () => {
+    setTitle('Medidas correctoras', true); navActivo('checklists');
+    const filas = (await DB.all('medidas')).sort((a, b) => (a.plazo || '9').localeCompare(b.plazo || '9'));
+    const cuenta = {}; filas.forEach((f) => { cuenta[f.estado] = (cuenta[f.estado] || 0) + 1; });
+    view.innerHTML = '<section class="intro"><p>Registro personal para practicar el seguimiento de medidas: deficiencia, medida, responsable, plazo, estado y comprobación de eficacia. No sustituye a la planificación preventiva oficial de la empresa.</p></section>' +
+      '<div class="actions"><a class="btn" href="#/medidas/nuevo">+ Nueva medida</a><a class="btn ghost" href="#/c/medidas">Checklist de seguimiento</a></div>' +
+      (filas.length ? '<p class="muted pad">' + Object.entries(cuenta).map(([k, v]) => esc(k) + ': ' + v).join(' · ') + '</p>' : '') +
+      '<div class="list">' + (filas.length ? filas.map((f) => {
+        const vencida = f.plazo && f.plazo < hoyISO() && !/Realizada|Verificada|Descartada/.test(f.estado || '');
+        return '<a class="item" href="#/medidas/' + f.id + '"><span class="item-t">' + esc((f.descripcion || 'Sin descripción').slice(0, 90)) + '</span><span class="item-s">' + esc(f.estado || 'Pendiente') + (f.plazo ? ' · plazo ' + fmtFecha(f.plazo) : '') + (f.responsable ? ' · ' + esc(f.responsable) : '') + '</span>' + (vencida ? '<span class="chips"><span class="chip t-avi">Plazo vencido</span></span>' : '') + '</a>';
+      }).join('') : '<p class="muted pad">Sin medidas registradas.</p>') + '</div>';
+  };
+
+  async function editar(store, id) {
+    const nuevo = id === 'nuevo';
+    const reg = nuevo ? { fecha: hoyISO(), horas: store === 'diario' ? 5 : undefined, estado: 'Pendiente' } : await DB.get(store, Number(id));
+    if (!reg) return V.noexiste();
+    setTitle(TITULOS[store][1], true); navActivo(store === 'diario' ? 'diario' : 'checklists');
+    view.innerHTML = '<form id="frm" class="ficha">' + CAMPOS[store].map(([k, lab, tipo, opts]) => {
+      const v = reg[k] == null ? '' : reg[k];
+      if (tipo === 'area') return '<label class="fld"><span>' + lab + '</span><textarea name="' + k + '" rows="4">' + esc(v) + '</textarea></label>';
+      if (tipo === 'select') return '<label class="fld"><span>' + lab + '</span><select name="' + k + '">' + opts.map((o) => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></label>';
+      return '<label class="fld"><span>' + lab + '</span><input name="' + k + '" type="' + tipo + '"' + (tipo === 'number' ? ' step="0.5" min="0" max="12" inputmode="decimal"' : '') + ' value="' + esc(v) + '"></label>';
+    }).join('') +
+      '<div class="actions"><button class="btn" type="submit">Guardar</button>' + (nuevo ? '' : '<button class="btn ghost danger" type="button" id="b-del">Borrar</button>') + '</div></form>';
+    $('#frm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const obj = nuevo ? {} : reg;
+      CAMPOS[store].forEach(([k]) => { obj[k] = String(fd.get(k) || '').trim(); });
+      obj.ts = Date.now();
+      await DB.put(store, obj);
+      toast('Guardado');
+      location.hash = store === 'diario' ? '#/diario' : '#/medidas';
+    });
+    if (!nuevo) $('#b-del').addEventListener('click', async () => {
+      if (!confirm('¿Borrar este registro? No se puede deshacer si no tienes copia.')) return;
+      await DB.del(store, reg.id); toast('Borrado'); location.hash = store === 'diario' ? '#/diario' : '#/medidas';
+    });
+  }
+
+  V.favoritos = async () => {
+    setTitle('Favoritos', true); navActivo('mas');
+    const f = (await DB.all('favoritos')).sort((a, b) => b.ts - a.ts);
+    view.innerHTML = '<div class="card">' + (f.length ? f.map((x) => filaEnlace(hrefDe(x), x.titulo)).join('') : '<p class="muted">Sin favoritos.</p>') + '</div>';
+  };
+  V.historial = async () => {
+    setTitle('Historial', true); navActivo('mas');
+    const h = (await DB.all('historial')).sort((a, b) => b.ts - a.ts);
+    view.innerHTML = '<div class="card">' + (h.length ? h.map((x) => filaEnlace(hrefDe(x), x.titulo, new Date(x.ts).toLocaleString('es-ES'))).join('') : '<p class="muted">Vacío.</p>') + '</div>' +
+      (h.length ? '<div class="actions"><button class="btn ghost" id="b-clh">Vaciar historial</button></div>' : '');
+    const b = $('#b-clh'); if (b) b.addEventListener('click', async () => { await DB.clear('historial'); V.historial(); });
+  };
+
+  V.mas = async () => {
+    setTitle('Más', false); navActivo('mas');
+    view.innerHTML = '<div class="card">' +
+      filaEnlace('#/glosario', 'Glosario PRL y eólico', P.glosario.length + ' términos') +
+      filaEnlace('#/favoritos', 'Favoritos') + filaEnlace('#/historial', 'Últimas consultas') +
+      filaEnlace('#/medidas', 'Registro de medidas correctoras') +
+      filaEnlace('#/normas', 'Catálogo de normas citadas', 'Estado de verificación') +
+      filaEnlace('#/copia', 'Copia de seguridad y exportación', 'JSON, CSV y Markdown') +
+      filaEnlace('#/acerca', 'Acerca de, privacidad y actualización') + '</div>';
+  };
+
+  V.normas = async () => {
+    setTitle('Normas citadas', true); navActivo('mas');
+    const usos = {}; Object.values(FICHAS).forEach((f) => (f.normas || []).forEach((k) => { (usos[k] = usos[k] || []).push(f); }));
+    view.innerHTML = '<section class="intro"><p>Normas citadas en las fichas. Ninguna se ha marcado como verificada: antes de citarla en un informe, comprueba la versión consolidada y su vigencia en www.boe.es (o en el DOUE para reglamentos europeos) y actualiza su estado en <code>data/config.js</code>.</p></section><div class="list">' +
+      Object.entries(P.normas).map(([k, n]) => '<div class="item"><span class="item-t">' + esc(n.cita) + '</span><span class="item-s"><span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : 'b-no">no verificada') + '</span> ' + (usos[k] ? 'Citada en: ' + usos[k].map((f) => '<a href="#/f/' + f.id + '">' + esc(f.titulo) + '</a>').join(', ') : '') + '</span></div>').join('') + '</div>';
+  };
+
+  V.copia = async () => {
+    setTitle('Copia de seguridad', true); navActivo('mas');
+    const n = {}; for (const s of DB.STORES) n[s] = (await DB.all(s)).length;
+    view.innerHTML = '<section class="card"><h2>Tus datos en este teléfono</h2><p>Entradas del diario: <b>' + n.diario + '</b> · Medidas: <b>' + n.medidas + '</b> · Listas usadas: <b>' + n.listas + '</b> · Favoritos: <b>' + n.favoritos + '</b></p>' +
+      '<div class="callout c-avi"><span class="ctag">Importante</span>Los datos solo están en este navegador. Si borras los datos de Chrome o desinstalas la app, se pierden. Haz una copia JSON cada semana (por ejemplo, el viernes al preparar la ficha de Moodle) y guárdala en tu Drive o en el ordenador.</div></section>' +
+      '<section class="card"><h2>Exportar</h2><div class="stack">' +
+      '<button class="btn" id="e-json">Copia completa (.json)</button>' +
+      '<button class="btn ghost" id="e-csv">Diario en tabla (.csv, abre en Excel)</button>' +
+      '<button class="btn ghost" id="e-md">Diario en texto (.md)</button>' +
+      '<button class="btn ghost" id="e-mcsv">Medidas correctoras (.csv)</button></div></section>' +
+      '<section class="card"><h2>Restaurar copia</h2><p class="muted">Elige un archivo .json exportado desde esta app.</p><input type="file" id="i-file" accept=".json,application/json"><label class="chk"><input type="checkbox" id="i-rep"> Sustituir los datos actuales (si no, se combinan)</label><button class="btn ghost" id="i-go">Importar</button></section>' +
+      '<section class="card"><h2>Borrar todo</h2><p class="muted">Elimina diario, medidas, listas, favoritos e historial de este teléfono.</p><button class="btn ghost danger" id="b-wipe">Borrar todos mis datos</button></section>';
+    $('#e-json').addEventListener('click', async () => descargar('prl-pocket_copia_' + sello() + '.json', JSON.stringify(await DB.exportAll(), null, 2), 'application/json'));
+    const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    $('#e-csv').addEventListener('click', async () => {
+      const filas = (await DB.all('diario')).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+      const cols = CAMPOS.diario.map((c) => c[0]);
+      const csv = '﻿' + CAMPOS.diario.map((c) => csvCell(c[1])).join(';') + '\r\n' + filas.map((f) => cols.map((k) => csvCell(k === 'fecha' ? fmtFecha(f[k]) : f[k])).join(';')).join('\r\n');
+      descargar('diario_fct_' + sello() + '.csv', csv, 'text/csv;charset=utf-8');
+    });
+    $('#e-mcsv').addEventListener('click', async () => {
+      const filas = await DB.all('medidas');
+      const cols = CAMPOS.medidas.map((c) => c[0]);
+      const csv = '﻿' + CAMPOS.medidas.map((c) => csvCell(c[1])).join(';') + '\r\n' + filas.map((f) => cols.map((k) => csvCell(/fecha|plazo/.test(k) ? fmtFecha(f[k]) : f[k])).join(';')).join('\r\n');
+      descargar('medidas_correctoras_' + sello() + '.csv', csv, 'text/csv;charset=utf-8');
+    });
+    $('#e-md').addEventListener('click', async () => {
+      const filas = (await DB.all('diario')).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+      let md = '# Diario de aprendizaje FCT\n\nExportado el ' + fmtFecha(hoyISO()) + '\n\n';
+      filas.forEach((f) => {
+        md += '## ' + fmtFecha(f.fecha) + (f.horas ? ' (' + f.horas + ' h)' : '') + (f.ra ? ' · ' + f.ra : '') + '\n\n';
+        CAMPOS.diario.slice(3).forEach(([k, lab]) => { if (f[k]) md += '**' + lab + ':** ' + f[k] + '\n\n'; });
+      });
+      descargar('diario_fct_' + sello() + '.md', md, 'text/markdown;charset=utf-8');
+    });
+    $('#i-go').addEventListener('click', async () => {
+      const file = $('#i-file').files[0]; if (!file) return toast('Elige un archivo');
+      try {
+        const obj = JSON.parse(await file.text());
+        const rep = $('#i-rep').checked;
+        if (rep && !confirm('Se sustituirán todos los datos actuales por los del archivo. ¿Continuar?')) return;
+        await DB.importAll(obj, rep); toast('Copia importada'); V.copia();
+      } catch (err) { toast('No se pudo importar: ' + err.message); }
+    });
+    $('#b-wipe').addEventListener('click', async () => {
+      if (!confirm('¿Seguro? Se borrarán todos tus registros de este teléfono.')) return;
+      if (!confirm('Última confirmación: ¿has hecho una copia JSON?')) return;
+      for (const s of DB.STORES) await DB.clear(s); toast('Datos borrados'); V.copia();
+    });
+  };
+
+  V.acerca = async () => {
+    setTitle('Acerca de', true); navActivo('mas');
+    const persist = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    view.innerHTML = '<article class="ficha md">' + MD.render(
+      '## INERCO PRL Pocket\n\nVersión del contenido: **' + P.version + '** (' + P.fechaContenido + ').\n\nHerramienta personal de consulta y apoyo al aprendizaje durante la FCT del CFGS de Prevención de Riesgos Profesionales. **No es una aplicación oficial de INERCO** ni contiene información de la empresa, de sus clientes ni de sus procedimientos internos.\n\n' +
+      '## Privacidad\n\n- Sin cuentas, sin servidores, sin IA y sin analítica.\n- La app no puede conectarse a ningún sitio externo (lo impide su política de seguridad).\n- Diario, listas, medidas y favoritos se guardan solo en este teléfono (IndexedDB).\n\n' +
+      '## Límites del contenido\n\n> AVISO: El contenido es una base de estudio. No sustituye a la evaluación de riesgos, a los procedimientos y permisos de trabajo de la empresa, a las instrucciones del fabricante ni al criterio del técnico competente. Las normas aparecen como «no verificadas» hasta que se comprueben en el BOE consolidado.\n\n' +
+      '## Funcionamiento sin conexión\n\nTodo el contenido se descarga al instalar la app. Cuando publiques una versión nueva y abras la app con conexión, aparecerá el aviso «Actualizar».\n\nAlmacenamiento persistente concedido: **' + (persist ? 'sí' : 'no (Chrome puede liberar espacio si el teléfono va muy lleno; haz copias)') + '**.'
+    ) + '</article>';
+  };
+
+  V.noexiste = async () => { setTitle('No encontrado', true); view.innerHTML = '<p class="pad">Esta página no existe. <a href="#/">Volver al inicio</a></p>'; };
+
+  /* ---------- Router ---------- */
+  async function route() {
+    const parts = location.hash.replace(/^#\/?/, '').split('/');
+    const [a, b] = [parts[0], parts.slice(1).join('/')];
+    try {
+      if (!a) await V.inicio();
+      else if (a === 'm') await V.modulo(b);
+      else if (a === 'f') await V.ficha(b);
+      else if (a === 'buscar') await V.buscar(decodeURIComponent(b || ''));
+      else if (a === 'checklists') await V.checklists();
+      else if (a === 'c') await V.lista(b);
+      else if (a === 'diario') b ? await editar('diario', b) : await V.diario();
+      else if (a === 'medidas') b ? await editar('medidas', b) : await V.medidas();
+      else if (a === 'glosario') await V.glosario(b);
+      else if (V[a] && !['ficha', 'modulo', 'lista'].includes(a)) await V[a]();
+      else await V.noexiste();
+    } catch (e) {
+      console.error(e);
+      view.innerHTML = '<p class="pad">Error al cargar esta vista: ' + esc(e.message) + '</p>';
+    }
+    if (!/^#\/buscar/.test(location.hash) || !route.same) window.scrollTo(0, 0);
+    view.focus({ preventScroll: true });
+  }
+  window.addEventListener('hashchange', route);
+  $('#btn-back').addEventListener('click', () => (history.length > 1 ? history.back() : (location.hash = '#/')));
+  $('#btn-search').addEventListener('click', () => { location.hash = '#/buscar'; });
+  route();
+
+  /* ---------- Almacenamiento persistente y Service Worker ---------- */
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      const aviso = (w) => { $('#update-bar').hidden = false; $('#btn-update').onclick = () => w.postMessage('skipWaiting'); };
+      if (reg.waiting && navigator.serviceWorker.controller) aviso(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) aviso(w); });
+      });
+    }).catch((e) => console.warn('SW', e));
+    // Solo se recarga al actualizar una versión ya instalada, no en la primera visita
+    const habiaVersion = !!navigator.serviceWorker.controller;
+    let recargado = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (habiaVersion && !recargado) { recargado = true; location.reload(); } });
+  }
+})();

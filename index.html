@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Seguridad: la app solo carga archivos propios y no puede conectar con ningún servidor externo -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>INERCO PRL Pocket</title>
+  <meta name="description" content="Biblioteca técnica personal de PRL, eólica, emergencias, simulacros, GWO y CAE. Funciona sin conexión.">
+  <meta name="theme-color" content="#0f4c5c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="btn-back" class="icon-btn" aria-label="Volver" hidden>&#8592;</button>
+    <h1 id="title">PRL Pocket</h1>
+    <button id="btn-search" class="icon-btn" aria-label="Buscar">&#9906;</button>
+  </header>
+
+  <div id="update-bar" class="update-bar" hidden>
+    Hay una versión nueva del contenido.
+    <button id="btn-update" class="btn small">Actualizar</button>
+  </div>
+
+  <main id="view" tabindex="-1"></main>
+
+  <nav class="bottomnav" aria-label="Navegación principal">
+    <a href="#/" data-nav="inicio"><span class="ni">&#8962;</span><span>Inicio</span></a>
+    <a href="#/buscar" data-nav="buscar"><span class="ni">&#9906;</span><span>Buscar</span></a>
+    <a href="#/checklists" data-nav="checklists"><span class="ni">&#9745;</span><span>Listas</span></a>
+    <a href="#/diario" data-nav="diario"><span class="ni">&#9998;</span><span>Diario</span></a>
+    <a href="#/mas" data-nav="mas"><span class="ni">&#8943;</span><span>Más</span></a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Contenido: cada módulo está en su propio archivo de data/ -->
+  <script src="data/config.js"></script>
+  <script src="data/eolico.js"></script>
+  <script src="data/emergencias.js"></script>
+  <script src="data/simulacros.js"></script>
+  <script src="data/gwo.js"></script>
+  <script src="data/industrial.js"></script>
+  <script src="data/cae.js"></script>
+  <script src="data/checklists.js"></script>
+  <script src="data/glosario.js"></script>
+  <!-- Motor de la app -->
+  <script src="js/md.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

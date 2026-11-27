@@ -1,0 +1,95 @@
+# INERCO PRL Pocket · versión 1.0.0 (27/11/2026)
+
+Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funciona sin conexión, sin cuentas, sin servidores y sin IA. No es una aplicación oficial de INERCO y no contiene información de la empresa ni de sus clientes.
+
+## 1. Qué hay en la carpeta
+
+| Archivo o carpeta | Para qué sirve | ¿Lo tocarás? |
+|---|---|---|
+| `index.html` | Página de la app | Casi nunca |
+| `manifest.webmanifest` | Nombre, icono y colores al instalarla | Casi nunca |
+| `sw.js` | Funcionamiento sin conexión | Sí: sube `VERSION` en cada cambio |
+| `css/app.css` | Diseño | Opcional |
+| `js/` | Motor (búsqueda, diario, listas, copias) | No hace falta |
+| `data/config.js` | Versión del contenido y catálogo de normas | Sí |
+| `data/eolico.js`, `emergencias.js`, `simulacros.js`, `gwo.js`, `industrial.js`, `cae.js` | Fichas de cada módulo | Sí |
+| `data/checklists.js` | Listas de comprobación | Sí |
+| `data/glosario.js` | Glosario | Sí |
+| `icons/` | Iconos de la app | No |
+
+## 2. Instalarla en Android (gratis, recomendado: GitHub Pages)
+
+Android solo instala una PWA si se abre desde una dirección `https://`. GitHub Pages la da gratis y no caduca.
+
+1. Entra en github.com con tu cuenta.
+2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.0.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
+5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
+6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
+7. Menú **⋮ > Instalar aplicación** (o «Añadir a pantalla de inicio»). Acepta.
+8. Prueba sin conexión: activa el modo avión y abre la app desde el icono.
+
+Alternativa sin GitHub: **Netlify Drop** (app.netlify.com/drop), arrastrando la carpeta. Es más rápido, pero hay que crear cuenta para que el sitio no se borre y para actualizarlo.
+
+## 3. Actualizar el contenido
+
+1. Edita el archivo de `data/` que corresponda (en el ordenador con el Bloc de notas o, mejor, con Visual Studio Code, que es gratis y marca los errores).
+2. Abre `sw.js` y sube el número: `const VERSION = '1.0.1';`. En `data/config.js` cambia también `version` y `fechaContenido`.
+3. Sube los archivos cambiados a GitHub (**Add file > Upload files**, sustituyen a los anteriores).
+4. Abre la app en el móvil con conexión: aparecerá «Hay una versión nueva del contenido · Actualizar».
+
+Tus datos (diario, listas, medidas, favoritos) no se pierden al actualizar.
+
+### Añadir una ficha
+
+Copia un bloque completo `{ id: ..., titulo: ..., texto: \`...\` }` dentro de la lista `fichas` del módulo y cambia el `id` (sin espacios ni tildes, único). Formatos que admite el texto:
+
+```
+## Título         ### Subtítulo
+- lista           1. lista numerada
+**negrita**
+| tabla | con | barras |
+|---|---|---|
+> LEY: obligación legal (recuadro azul)
+> TÉCNICA: recomendación técnica, NTP, guía (verde)
+> EMPRESA: verificar con la empresa / procedimiento interno (naranja)
+> AVISO: atención (rojo)
+[[ficha:id-de-otra-ficha|texto del enlace]]
+[[glosario:Término]]
+```
+
+Reglas: no uses el carácter \` dentro del texto; separa las fichas con coma. Si la app se queda en blanco tras un cambio, casi siempre falta una coma o una comilla: VS Code lo marca en rojo.
+
+### Añadir una norma o marcarla como verificada
+
+En `data/config.js`, dentro de `normas`, cada norma tiene `estado` y `comprobada`. Cuando compruebes la versión consolidada en www.boe.es, pon `estado: 'verificada', comprobada: '27/11/2026'`. En la ficha se cita por su clave: `normas: ['LPRL', 'ELEC']`.
+
+### Añadir un módulo nuevo
+
+Crea `data/nuevo.js` copiando la estructura de otro módulo, y añade su nombre en `index.html` (junto a los demás `<script src="data/...">`) y en la lista `ARCHIVOS` de `sw.js`.
+
+## 4. Tus datos y copias de seguridad
+
+- Se guardan solo en el navegador del teléfono (IndexedDB). Si borras los datos de Chrome o desinstalas la app, se pierden.
+- **Más > Copia de seguridad**: copia completa `.json` (para restaurar), diario en `.csv` (Excel) y `.md`, y medidas en `.csv`.
+- Recomendación: copia `.json` cada viernes, al preparar la ficha de Moodle, y guárdala en tu carpeta `Practicas_FCT_INERCO`.
+- Para pasar los datos a otro móvil: exporta el `.json` y usa **Restaurar copia** en el nuevo.
+
+## 5. Privacidad y confidencialidad
+
+- La app no se conecta a ningún servicio externo: su política de seguridad (CSP) lo bloquea.
+- No anotes nombres de clientes, parques, ubicaciones, trabajadores ni documentación interna. Usa descripciones genéricas.
+- No guardes fotos en la app.
+
+## 6. Límites del contenido
+
+- Las fichas distinguen **Legislación**, **Recomendación técnica** y **Verificar con la empresa**.
+- Todas las normas figuran como «no verificadas» hasta que se compruebe su vigencia en el BOE consolidado.
+- Novedad a revisar: la Directriz Básica de autoprotección (Orden INT/1068/2026) sustituye al RD 393/2007 como marco estatal; y el RD 164/2025 sustituye al RD 2267/2004 en establecimientos industriales.
+- GWO: solo información pública general; cualquier dato concreto se comprueba en globalwindsafety.org.
+- Los procedimientos, permisos de trabajo e instrucciones de la empresa y del fabricante son siempre los que mandan.
+
+## 7. Probarla en el ordenador
+
+Abrir `index.html` con doble clic muestra el contenido, pero sin modo sin conexión. Para probarla completa en el ordenador hace falta un servidor local; lo más sencillo es subirla a GitHub Pages y abrirla en Chrome.
