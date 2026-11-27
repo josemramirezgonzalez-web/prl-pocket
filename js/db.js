@@ -49,12 +49,12 @@
     del: (st, id) => tx(st, 'readwrite', (s) => s.delete(id)),
     clear: (st) => tx(st, 'readwrite', (s) => s.clear()),
     async exportAll() {
-      const out = { app: 'INERCO PRL Pocket', formato: 1, exportado: new Date().toISOString(), datos: {} };
+      const out = { app: 'PRL Pocket', formato: 1, exportado: new Date().toISOString(), datos: {} };
       for (const st of this.STORES) out.datos[st] = await this.all(st);
       return out;
     },
     async importAll(obj, reemplazar) {
-      if (!obj || obj.app !== 'INERCO PRL Pocket' || !obj.datos) throw new Error('El archivo no es una copia de PRL Pocket');
+      if (!obj || !/PRL Pocket$/.test(obj.app) || !obj.datos) throw new Error('El archivo no es una copia de PRL Pocket');
       for (const st of this.STORES) {
         const filas = obj.datos[st];
         if (!Array.isArray(filas)) continue;

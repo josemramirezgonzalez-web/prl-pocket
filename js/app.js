@@ -1,4 +1,4 @@
-/* Motor de INERCO PRL Pocket. No hace falta tocar este archivo para añadir contenido:
+/* Motor de PRL Pocket. No hace falta tocar este archivo para añadir contenido:
    el contenido está en data/. */
 (function () {
   'use strict';
@@ -32,6 +32,12 @@
     const items = c.grupos.flatMap((g) => g.items.map((i) => i[1])).join(' · ');
     INDICE.push({ tipo: 'lista', id: c.id, titulo: c.titulo, sub: 'Checklist', href: '#/c/' + c.id, t: norm(c.titulo + ' ' + c.descripcion), c: norm(items), raw: items });
   });
+
+  const FCT = P.fct || { ras: [] };
+  FCT.ras.forEach((r) => r.actividades.forEach((a) => INDICE.push({
+    tipo: 'fct', id: a.cod, titulo: a.cod + '. ' + a.texto, sub: 'Mi FCT · ' + r.corto, href: '#/fct/' + r.id,
+    t: norm(a.cod + ' ' + a.texto + ' ' + r.tema), c: norm(MD.plain(a.como) + ' ' + r.titulo), raw: MD.plain(a.como)
+  })));
 
   function buscar(q) {
     const terms = norm(q).split(/\s+/).filter((x) => x.length > 1);
@@ -71,7 +77,7 @@
   function setTitle(t, back) {
     $('#title').textContent = t;
     $('#btn-back').hidden = !back;
-    document.title = t === 'PRL Pocket' ? 'INERCO PRL Pocket' : t + ' · PRL Pocket';
+    document.title = t === 'PRL Pocket' ? 'PRL Pocket' : t + ' · PRL Pocket';
   }
   function toast(msg) {
     const el = $('#toast'); el.textContent = msg; el.classList.add('on');
@@ -106,6 +112,7 @@
   function hrefDe(x) {
     if (x.tipo === 'ficha') return '#/f/' + x.id;
     if (x.tipo === 'lista') return '#/c/' + x.id;
+    if (x.tipo === 'fct') return '#/fct';
     if (x.tipo === 'glosario') return '#/glosario/' + encodeURIComponent(x.id);
     return '#/';
   }
@@ -120,7 +127,7 @@
     setTitle('PRL Pocket', false); navActivo('inicio');
     const [favs, hist] = await Promise.all([DB.all('favoritos'), DB.all('historial')]);
     favs.sort((a, b) => b.ts - a.ts); hist.sort((a, b) => b.ts - a.ts);
-    const tiles = P.modulos.map((m) => '<a class="tile" href="#/m/' + m.id + '"><span class="tile-i">' + m.icono + '</span><span class="tile-t">' + esc(m.titulo) + '</span><span class="tile-n">' + m.fichas.length + ' fichas</span></a>').join('')
+    const tiles = (FCT.ras.length ? '<a class="tile tile-fct" href="#/fct"><span class="tile-i">RA</span><span class="tile-t">Mi FCT</span><span class="tile-n">Resultados de aprendizaje</span></a>' : '') + P.modulos.map((m) => '<a class="tile" href="#/m/' + m.id + '"><span class="tile-i">' + m.icono + '</span><span class="tile-t">' + esc(m.titulo) + '</span><span class="tile-n">' + m.fichas.length + ' fichas</span></a>').join('')
       + '<a class="tile" href="#/checklists"><span class="tile-i">☑</span><span class="tile-t">Checklists</span><span class="tile-n">' + P.checklists.length + ' listas</span></a>'
       + '<a class="tile" href="#/diario"><span class="tile-i">✎</span><span class="tile-t">Diario FCT</span><span class="tile-n">Registro local</span></a>'
       + '<a class="tile" href="#/glosario"><span class="tile-i">Az</span><span class="tile-t">Glosario</span><span class="tile-n">' + P.glosario.length + ' términos</span></a>';
@@ -299,8 +306,10 @@
   };
 
   async function editar(store, id) {
+    const [idBase, raPre] = String(id).split('/');
+    id = idBase;
     const nuevo = id === 'nuevo';
-    const reg = nuevo ? { fecha: hoyISO(), horas: store === 'diario' ? 5 : undefined, estado: 'Pendiente' } : await DB.get(store, Number(id));
+    const reg = nuevo ? { fecha: hoyISO(), horas: store === 'diario' ? 5 : undefined, estado: 'Pendiente', ra: raPre ? 'RA ' + raPre.charAt(0) + ', ' + raPre : '' } : await DB.get(store, Number(id));
     if (!reg) return V.noexiste();
     setTitle(TITULOS[store][1], true); navActivo(store === 'diario' ? 'diario' : 'checklists');
     view.innerHTML = '<form id="frm" class="ficha">' + CAMPOS[store].map(([k, lab, tipo, opts]) => {
@@ -325,6 +334,51 @@
       await DB.del(store, reg.id); toast('Borrado'); location.hash = store === 'diario' ? '#/diario' : '#/medidas';
     });
   }
+
+  /* ---------- Mi FCT: pestañas por resultado de aprendizaje ---------- */
+  function cuentaDiario(diario, cod) {
+    const re = new RegExp('(^|[^0-9a-z])' + cod + '([^a-z]|$)', 'i');
+    return diario.filter((d) => re.test(norm(d.ra || ''))).length;
+  }
+  V.fct = async (tab) => {
+    if (!FCT.ras.length) return V.noexiste();
+    setTitle('Mi FCT', !!tab); navActivo('inicio');
+    const st = (await DB.get('listas', 'fct')) || { id: 'fct', marcados: {}, notas: '', ts: 0 };
+    const diario = await DB.all('diario');
+    const horas = diario.reduce((n, f) => n + (parseFloat(f.horas) || 0), 0);
+    const tabs = '<nav class="tabs" role="tablist"><a role="tab" href="#/fct" class="' + (!tab ? 'on' : '') + '">Resumen</a>' +
+      FCT.ras.map((r) => '<a role="tab" href="#/fct/' + r.id + '" class="' + (tab === r.id ? 'on' : '') + '">' + esc(r.corto) + '</a>').join('') + '</nav>';
+    let body = '';
+    if (!tab) {
+      body = '<section class="card"><h2>Horas</h2><div class="prog big"><span class="bar"><i data-w="' + Math.min(100, Math.round(100 * horas / FCT.horas)) + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + FCT.horas + ' h</span></div></section>' +
+        '<div class="list">' + FCT.ras.map((r) => {
+          const n = r.actividades.length, h = r.actividades.filter((a) => st.marcados[a.cod]).length;
+          const ent = r.actividades.reduce((k, a) => k + cuentaDiario(diario, a.cod), 0);
+          return '<a class="item" href="#/fct/' + r.id + '"><span class="item-k">' + esc(r.corto) + '</span><span class="item-t">' + esc(r.tema) + '</span><span class="item-s">' + esc(r.titulo) + '</span><span class="prog"><span class="bar"><i data-w="' + Math.round(100 * h / n) + '"></i></span>' + h + '/' + n + ' actividades · ' + ent + ' entradas</span></a>';
+        }).join('') + '</div>' +
+        '<div class="callout c-nota">' + esc(FCT.nota) + ' En el diario, escribe el código de la actividad en el campo «Resultado de aprendizaje» (por ejemplo «RA 5, 5a») para que se cuente aquí.</div>';
+    } else {
+      const r = FCT.ras.find((x) => x.id === tab); if (!r) return V.noexiste();
+      body = '<section class="card"><span class="item-k">' + esc(r.corto) + ' · ' + esc(r.tema) + '</span><h2 class="ra-t">' + esc(r.titulo) + '</h2>' +
+        '<details><summary>Criterios de evaluación (' + r.criterios.length + ')</summary><ol class="crit">' + r.criterios.map(([l, t]) => '<li><b>' + l + ')</b> ' + esc(t) + '</li>').join('') + '</ol></details></section>' +
+        r.actividades.map((a) => {
+          const n = cuentaDiario(diario, a.cod);
+          const enl = (a.fichas || []).filter((f) => FICHAS[f]).map((f) => '<a class="pill" href="#/f/' + f + '">' + esc(FICHAS[f].titulo) + '</a>').join('') +
+            (a.listas || []).filter((l) => LISTAS[l]).map((l) => '<a class="pill pill-l" href="#/c/' + l + '">☑ ' + esc(LISTAS[l].titulo) + '</a>').join('');
+          return '<section class="card act"><div class="act-h"><span class="code">' + esc(a.cod) + '</span><span class="act-t">' + esc(a.texto) + '</span></div>' +
+            '<label class="chk"><input type="checkbox" data-cod="' + esc(a.cod) + '"' + (st.marcados[a.cod] ? ' checked' : '') + '> Trabajada en la FCT</label>' +
+            '<p class="muted small">' + n + ' entrada' + (n === 1 ? '' : 's') + ' del diario con el código ' + esc(a.cod) + '</p>' +
+            '<details><summary>Cómo trabajarla y qué evidencia guardar</summary><div class="md">' + MD.render(a.como) + '</div>' + (enl ? '<div class="pills">' + enl + '</div>' : '') + '</details>' +
+            '<div class="actions"><a class="btn ghost" href="#/diario/nuevo/' + a.cod + '">+ Anotar en el diario</a></div></section>';
+        }).join('');
+    }
+    view.innerHTML = tabs + body;
+    anchos();
+    const on = view.querySelector('.tabs a.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    view.querySelectorAll('input[data-cod]').forEach((cb) => cb.addEventListener('change', async () => {
+      st.marcados[cb.dataset.cod] = cb.checked; st.ts = Date.now(); await DB.put('listas', st); toast(cb.checked ? 'Marcada como trabajada' : 'Desmarcada');
+    }));
+  };
 
   V.favoritos = async () => {
     setTitle('Favoritos', true); navActivo('mas');
@@ -412,7 +466,7 @@
     setTitle('Acerca de', true); navActivo('mas');
     const persist = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
     view.innerHTML = '<article class="ficha md">' + MD.render(
-      '## INERCO PRL Pocket\n\nVersión del contenido: **' + P.version + '** (' + P.fechaContenido + ').\n\nHerramienta personal de consulta y apoyo al aprendizaje durante la FCT del CFGS de Prevención de Riesgos Profesionales. **No es una aplicación oficial de INERCO** ni contiene información de la empresa, de sus clientes ni de sus procedimientos internos.\n\n' +
+      '## PRL Pocket\n\nVersión del contenido: **' + P.version + '** (' + P.fechaContenido + ').\n\nHerramienta personal de consulta y apoyo al aprendizaje durante la FCT del CFGS de Prevención de Riesgos Profesionales. **No es una aplicación oficial de ninguna empresa** ni contiene información de empresas, clientes ni procedimientos internos.\n\n' +
       '## Privacidad\n\n- Sin cuentas, sin servidores, sin IA y sin analítica.\n- La app no puede conectarse a ningún sitio externo (lo impide su política de seguridad).\n- Diario, listas, medidas y favoritos se guardan solo en este teléfono (IndexedDB).\n\n' +
       '## Límites del contenido\n\n> AVISO: El contenido es una base de estudio. No sustituye a la evaluación de riesgos, a los procedimientos y permisos de trabajo de la empresa, a las instrucciones del fabricante ni al criterio del técnico competente. Las normas aparecen como «no verificadas» hasta que se comprueben en el BOE consolidado.\n\n' +
       '## Funcionamiento sin conexión\n\nTodo el contenido se descarga al instalar la app. Cuando publiques una versión nueva y abras la app con conexión, aparecerá el aviso «Actualizar».\n\nAlmacenamiento persistente concedido: **' + (persist ? 'sí' : 'no (Chrome puede liberar espacio si el teléfono va muy lleno; haz copias)') + '**.'
@@ -435,7 +489,8 @@
       else if (a === 'diario') b ? await editar('diario', b) : await V.diario();
       else if (a === 'medidas') b ? await editar('medidas', b) : await V.medidas();
       else if (a === 'glosario') await V.glosario(b);
-      else if (V[a] && !['ficha', 'modulo', 'lista'].includes(a)) await V[a]();
+      else if (a === 'fct') await V.fct(b);
+      else if (V[a] && !['ficha', 'modulo', 'lista', 'fct'].includes(a)) await V[a]();
       else await V.noexiste();
     } catch (e) {
       console.error(e);

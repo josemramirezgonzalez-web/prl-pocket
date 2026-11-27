@@ -1,6 +1,8 @@
-# INERCO PRL Pocket · versión 1.0.0 (27/11/2026)
+# PRL Pocket · versión 1.1.0 (27/11/2026)
 
-Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funciona sin conexión, sin cuentas, sin servidores y sin IA. No es una aplicación oficial de INERCO y no contiene información de la empresa ni de sus clientes.
+Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funciona sin conexión, sin cuentas, sin servidores y sin IA. No es una aplicación oficial de ninguna empresa y no contiene información de empresas ni de clientes.
+
+Novedad 1.1.0: sección **Mi FCT** con pestañas por resultado de aprendizaje (RA 1, 2, 3, 5 y 6 del Anexo I): criterios, actividades, guía para trabajarlas, evidencia que guardar, marca de «trabajada» y recuento de entradas del diario por código. Se edita en `data/fct.js`.
 
 ## 1. Qué hay en la carpeta
 
@@ -15,6 +17,7 @@ Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funcio
 | `data/eolico.js`, `emergencias.js`, `simulacros.js`, `gwo.js`, `industrial.js`, `cae.js` | Fichas de cada módulo | Sí |
 | `data/checklists.js` | Listas de comprobación | Sí |
 | `data/glosario.js` | Glosario | Sí |
+| `data/fct.js` | Mi FCT: RA, criterios y actividades | Sí |
 | `icons/` | Iconos de la app | No |
 
 ## 2. Instalarla en Android (gratis, recomendado: GitHub Pages)
@@ -23,7 +26,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.0.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.1.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
