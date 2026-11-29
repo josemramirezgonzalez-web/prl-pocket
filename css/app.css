@@ -188,3 +188,18 @@ details summary { cursor: pointer; font-weight: 600; color: var(--pri); min-heig
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .pill { font-size: .82rem; padding: 6px 10px; border-radius: 99px; background: var(--ley-bg); color: var(--ley); text-decoration: none; }
 .pill-l { background: var(--tec-bg); color: var(--tec); }
+/* v1.2.0 */
+.quick { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 4px; scrollbar-width: none; }
+.quick::-webkit-scrollbar { display: none; }
+.quick a { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 99px; background: var(--tec-bg); color: var(--tec); font-weight: 600; text-decoration: none; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.toc button { min-height: 36px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); color: var(--pri); font: inherit; font-size: .85rem; cursor: pointer; }
+.md h3 { scroll-margin-top: 76px; }
+.grp-h { font-size: .95rem; color: var(--pri); margin: 14px 2px 6px; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+.stats div { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
+.stats b { font-size: 1.2rem; }
+.stats span { font-size: .78rem; color: var(--muted); }
+.ok-line { color: var(--tec); font-weight: 600; margin: 8px 0 0; min-height: 32px; }
+.fld small { display: block; margin-top: 4px; font-size: .8rem; }
+.tile { min-height: 84px; padding: 12px; }

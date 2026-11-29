@@ -1,6 +1,15 @@
-# PRL Pocket · versión 1.1.0 (27/11/2026)
+# PRL Pocket · versión 1.2.0 (29/11/2026)
 
 Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funciona sin conexión, sin cuentas, sin servidores y sin IA. No es una aplicación oficial de ninguna empresa y no contiene información de empresas ni de clientes.
+
+## Cambios de la versión 1.2.0
+
+- **Restaurar copia segura:** se comprueba el archivo completo antes de tocar nada; si está dañado no cambia nada. Al sustituir, primero se descarga una copia automática de lo que había. La importación es de todo o nada. Al combinar no se duplican entradas.
+- **Buscador:** sinónimos (`data/sinonimos.js`), prioridad a títulos y resúmenes, palabras cortas como «cae» o «epi» sin falsos positivos, resultados agrupados por tipo y, si ninguna ficha tiene todas las palabras, muestra las que tienen alguna.
+- **Mi FCT y diario:** la actividad del Anexo I se elige en una lista (ya no se escribe a mano). Una actividad con anotaciones cuenta como trabajada automáticamente. Resumen con actividades trabajadas, con anotaciones, pendientes, entradas con evidencia y últimas anotaciones. Aviso de entradas sin vincular. Nuevo campo «Evidencia de aprendizaje». Las entradas de la v1.1.0 se leen sin perder nada.
+- **Exportación para el PI:** diario agrupado por RA y actividad (.md). El CSV añade columnas de RA y actividad.
+- **Interfaz:** barra inferior con Mi FCT (el diario se abre desde ahí y desde Más), accesos rápidos de trabajo en el inicio, inicio más compacto e índice de apartados en las fichas largas.
+- Horas: se mantienen las 260 h del calendario del Anexo II.
 
 Novedad 1.1.0: sección **Mi FCT** con pestañas por resultado de aprendizaje (RA 1, 2, 3, 5 y 6 del Anexo I): criterios, actividades, guía para trabajarlas, evidencia que guardar, marca de «trabajada» y recuento de entradas del diario por código. Se edita en `data/fct.js`.
 
@@ -18,6 +27,7 @@ Novedad 1.1.0: sección **Mi FCT** con pestañas por resultado de aprendizaje (R
 | `data/checklists.js` | Listas de comprobación | Sí |
 | `data/glosario.js` | Glosario | Sí |
 | `data/fct.js` | Mi FCT: RA, criterios y actividades | Sí |
+| `data/sinonimos.js` | Sinónimos del buscador (un grupo por línea) | Sí |
 | `icons/` | Iconos de la app | No |
 
 ## 2. Instalarla en Android (gratis, recomendado: GitHub Pages)
@@ -26,7 +36,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.1.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.2.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.

@@ -39,23 +39,55 @@
     t: norm(a.cod + ' ' + a.texto + ' ' + r.tema), c: norm(MD.plain(a.como) + ' ' + r.titulo), raw: MD.plain(a.como)
   })));
 
+  /* ---------- Buscador: sinónimos, relevancia y búsqueda flexible ---------- */
+  INDICE.forEach((it) => { it.ti = norm(it.titulo); });
+  const VACIAS = new Set(['de', 'la', 'el', 'en', 'y', 'o', 'los', 'las', 'del', 'al', 'para', 'con', 'por', 'un', 'una', 'que', 'se', 'su', 'sus', 'a', 'e']);
+  const GRUPOS = (P.sinonimos || []).map((g) => g.map(norm));
+  const reCache = {};
+  function contiene(texto, alt) {
+    if (alt.length > 4) return texto.includes(alt);
+    // palabras cortas (cae, epi, mt…): solo al inicio de palabra, para no encontrar «caer» al buscar «cae»
+    const re = reCache[alt] || (reCache[alt] = new RegExp('(^|[^a-z0-9])' + alt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    return re.test(texto);
+  }
+  function terminos(q) {
+    let txt = ' ' + norm(q).replace(/\s+/g, ' ') + ' ';
+    const out = [];
+    // 1) expresiones de varias palabras que estén en un grupo de sinónimos
+    GRUPOS.forEach((g) => g.filter((m) => m.includes(' ')).sort((x, y) => y.length - x.length).forEach((m) => {
+      if (txt.includes(' ' + m + ' ')) { out.push({ base: m, alts: g }); txt = txt.replace(' ' + m + ' ', ' '); }
+    }));
+    // 2) palabras sueltas
+    txt.trim().split(' ').filter((w) => w.length > 1 && !VACIAS.has(w)).forEach((w) => {
+      const g = GRUPOS.find((gr) => gr.includes(w));
+      out.push({ base: w, alts: g ? [w].concat(g.filter((x) => x !== w)) : [w] });
+    });
+    return out;
+  }
   function buscar(q) {
-    const terms = norm(q).split(/\s+/).filter((x) => x.length > 1);
-    if (!terms.length) return [];
-    const res = [];
-    for (const it of INDICE) {
-      let score = 0, ok = true;
+    const terms = terminos(q);
+    if (!terms.length) return { res: [], parcial: false, terms };
+    const evalua = (it) => {
+      let score = 0, hits = 0, primero = null;
       for (const t of terms) {
-        const inT = it.t.includes(t), inC = it.c.includes(t);
-        if (!inT && !inC) { ok = false; break; }
-        score += inT ? 10 : 1;
+        let mejor = 0;
+        for (const alt of t.alts) {
+          const pes = alt === t.base ? 1 : 0.8; // la palabra escrita pesa algo más que su sinónimo
+          const v = contiene(it.ti, alt) ? 12 : contiene(it.t, alt) ? 6 : contiene(it.c, alt) ? 1 : 0;
+          if (v * pes > mejor) { mejor = v * pes; if (!primero) primero = alt; }
+        }
+        if (mejor) { hits++; score += mejor; }
       }
-      if (ok) {
-        if (norm(it.titulo).startsWith(terms[0])) score += 5;
-        res.push({ it, score, snip: snippet(it.raw, terms[0]) });
-      }
-    }
-    return res.sort((a, b) => b.score - a.score).slice(0, 60);
+      if (hits && it.ti.startsWith(terms[0].base)) score += 5;
+      return { score, hits, primero };
+    };
+    const todos = INDICE.map((it) => ({ it, ...evalua(it) }));
+    let res = todos.filter((x) => x.hits === terms.length);
+    let parcial = false;
+    if (!res.length && terms.length > 1) { res = todos.filter((x) => x.hits > 0); parcial = true; }
+    res.forEach((x) => { x.snip = snippet(x.it.raw, x.primero || terms[0].base); });
+    res.sort((a, b) => b.hits - a.hits || b.score - a.score);
+    return { res: res.slice(0, 80), parcial, terms };
   }
   function snippet(raw, term) {
     const n = norm(raw), i = n.indexOf(term);
@@ -133,10 +165,11 @@
       + '<a class="tile" href="#/glosario"><span class="tile-i">Az</span><span class="tile-t">Glosario</span><span class="tile-n">' + P.glosario.length + ' términos</span></a>';
     view.innerHTML =
       '<form class="search-home" id="f-home" role="search"><input id="q-home" type="search" placeholder="Buscar en fichas, glosario y listas" autocomplete="off" enterkeyhint="search"><button class="btn">Buscar</button></form>' +
+      '<nav class="quick" aria-label="En el trabajo"><a href="#/c/visita">Preparar visita</a><a href="#/c/observacion">Observación</a><a href="#/c/inspeccion">Inspección</a><a href="#/diario/nuevo">+ Diario</a></nav>' +
       '<div class="grid">' + tiles + '</div>' +
       '<section class="card"><h2>Favoritos</h2>' + (favs.length ? favs.slice(0, 6).map((x) => filaEnlace(hrefDe(x), x.titulo, x.tipo === 'ficha' ? 'Ficha' : x.tipo === 'lista' ? 'Checklist' : 'Glosario')).join('') + (favs.length > 6 ? '<a class="more" href="#/favoritos">Ver todos (' + favs.length + ')</a>' : '') : '<p class="muted">Pulsa ☆ en cualquier ficha para guardarla aquí.</p>') + '</section>' +
       '<section class="card"><h2>Últimas consultas</h2>' + (hist.length ? hist.slice(0, 6).map((x) => filaEnlace(hrefDe(x), x.titulo, new Date(x.ts).toLocaleDateString('es-ES'))).join('') + '<a class="more" href="#/historial">Ver historial</a>' : '<p class="muted">Aún no has consultado ninguna ficha.</p>') + '</section>' +
-      '<section class="card leyenda"><h2>Cómo leer las fichas</h2><p>' + chips(['ley']) + ' obligación recogida en una norma. ' + chips(['tecnica']) + ' criterio técnico (NTP, guías del INSST, normas UNE). ' + chips(['empresa']) + ' depende del procedimiento interno, el permiso de trabajo o las instrucciones de la empresa y del fabricante.</p><p class="muted small">Contenido de consulta y aprendizaje, versión ' + P.version + ' (' + P.fechaContenido + '). No sustituye a la evaluación de riesgos, a los procedimientos de la empresa ni al criterio del técnico competente.</p></section>';
+      '<p class="muted small pad">Fichas: ' + chips(['ley']) + chips(['tecnica']) + chips(['empresa']) + ' · Material de estudio, no sustituye a los procedimientos de la empresa.</p>';
     $('#f-home').addEventListener('submit', (e) => { e.preventDefault(); location.hash = '#/buscar/' + encodeURIComponent($('#q-home').value); });
   };
 
@@ -167,6 +200,12 @@
       (f.listas ? '<section class="refs"><h3>Checklists</h3>' + f.listas.map((l) => LISTAS[l] ? filaEnlace('#/c/' + l, LISTAS[l].titulo) : '').join('') + '</section>' : '') +
       '<nav class="pager">' + (prev ? '<a class="btn ghost" href="#/f/' + prev.id + '">‹ Anterior</a>' : '<span></span>') + (next ? '<a class="btn ghost" href="#/f/' + next.id + '">Siguiente ›</a>' : '<span></span>') + '</nav>' +
       '</article>';
+    const hs = view.querySelectorAll('.md h3');
+    if (hs.length >= 3) {
+      const nav = document.createElement('nav'); nav.className = 'toc'; nav.setAttribute('aria-label', 'En esta ficha');
+      hs.forEach((h) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = h.textContent; b.addEventListener('click', () => h.scrollIntoView({ behavior: 'smooth', block: 'start' })); nav.appendChild(b); });
+      const md = view.querySelector('.ficha .md'); md.parentNode.insertBefore(nav, md);
+    }
     $('#b-fav').addEventListener('click', async (e) => {
       const on = await toggleFav('ficha', id, f.titulo);
       e.target.classList.toggle('on', on); e.target.textContent = on ? '★' : '☆';
@@ -182,9 +221,17 @@
     const pintar = () => {
       const v = input.value.trim();
       if (v.length < 2) { res.innerHTML = '<p class="muted pad">Escribe al menos dos letras. La búsqueda funciona sin conexión y no distingue tildes.</p>'; return; }
-      const r = buscar(v);
-      res.innerHTML = '<p class="muted pad">' + r.length + ' resultado' + (r.length === 1 ? '' : 's') + '</p>' + r.map(({ it, snip }) =>
-        '<a class="item" href="' + it.href + '"><span class="item-t">' + marcar(it.titulo, v) + '</span><span class="item-k">' + esc(it.sub) + '</span><span class="item-s">' + marcar(snip, v) + '</span></a>').join('');
+      const { res: r, parcial, terms } = buscar(v);
+      const sin = terms.filter((t) => t.alts.length > 1).map((t) => t.base);
+      const GRUPO = [['ficha', 'Fichas'], ['fct', 'Mi FCT'], ['lista', 'Checklists'], ['glosario', 'Glosario']];
+      res.innerHTML = '<p class="muted pad">' + r.length + ' resultado' + (r.length === 1 ? '' : 's') +
+        (parcial ? ' · <b>ninguno contiene todas las palabras</b>; se muestran los que contienen alguna' : '') +
+        (sin.length ? ' · incluye sinónimos de: ' + esc(sin.join(', ')) : '') + '</p>' +
+        GRUPO.map(([tipo, nom]) => {
+          const g = r.filter((x) => x.it.tipo === tipo); if (!g.length) return '';
+          return '<h3 class="grp-h">' + nom + ' <span class="muted">(' + g.length + ')</span></h3>' + g.map(({ it, snip }) =>
+            '<a class="item" href="' + it.href + '"><span class="item-t">' + marcar(it.titulo, v) + '</span><span class="item-k">' + esc(it.sub) + '</span><span class="item-s">' + marcar(snip, v) + '</span></a>').join('');
+        }).join('');
     };
     input.addEventListener('input', () => { pintar(); history.replaceState(null, '', '#/buscar/' + encodeURIComponent(input.value)); });
     $('#f-q').addEventListener('submit', (e) => { e.preventDefault(); input.blur(); });
@@ -264,11 +311,21 @@
   };
 
   /* ---------- Formularios genéricos: diario y medidas ---------- */
+  /* Actividades del Anexo I y su RA. La actividad del diario se guarda en el campo «act».
+     Las entradas antiguas (v1.1.0) solo tenían el texto «ra»: se leen de ahí hasta que se vuelvan a guardar. */
+  const ACTS = {};
+  FCT.ras.forEach((r) => r.actividades.forEach((a) => { ACTS[a.cod] = { ra: r, texto: a.texto }; }));
+  function codigosDe(d) {
+    if (d.act && ACTS[d.act]) return [d.act];
+    return ((norm(d.ra || '').match(/\b\d[a-z]\b/g)) || []).filter((c, i, arr) => ACTS[c] && arr.indexOf(c) === i);
+  }
+  const raTexto = (cod) => (ACTS[cod] ? ACTS[cod].ra.corto + ', ' + cod : '');
+
   const CAMPOS = {
     diario: [
-      ['fecha', 'Fecha', 'date'], ['horas', 'Horas de la jornada', 'number'], ['ra', 'Resultado de aprendizaje (p. ej. RA 5, 5a)', 'text'],
-      ['actividad', 'Actividad realizada', 'area'], ['conocimientos', 'Conocimientos adquiridos', 'area'],
-      ['aspectos', 'Aspectos preventivos observados', 'area'], ['dudas', 'Dudas técnicas', 'area'],
+      ['fecha', 'Fecha', 'date'], ['horas', 'Horas de la jornada', 'number'], ['act', 'Actividad del programa formativo (Anexo I)', 'act'],
+      ['actividad', 'Qué he hecho', 'area'], ['conocimientos', 'Conocimientos adquiridos', 'area'],
+      ['aspectos', 'Aspectos preventivos observados', 'area'], ['evidencia', 'Evidencia de aprendizaje (checklist, borrador, tabla… sin datos de la empresa)', 'area'], ['dudas', 'Dudas técnicas', 'area'],
       ['reflexion', 'Reflexión personal', 'area'], ['ideasPI', 'Ideas para el Proyecto Integrado', 'area']
     ],
     medidas: [
@@ -281,14 +338,14 @@
   const TITULOS = { diario: ['Diario FCT', 'Entrada del diario'], medidas: ['Medidas correctoras', 'Medida correctora'] };
 
   V.diario = async () => {
-    setTitle('Diario FCT', false); navActivo('diario');
+    setTitle('Diario FCT', true); navActivo('fct');
     const filas = (await DB.all('diario')).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id);
     const horas = filas.reduce((n, f) => n + (parseFloat(f.horas) || 0), 0);
     const objetivo = 260, pct = Math.min(100, Math.round(100 * horas / objetivo));
-    view.innerHTML = '<section class="card"><h2>Horas registradas</h2><div class="prog big"><span class="bar"><i data-w="' + pct + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + objetivo + ' h</span></div><p class="muted small">Quedan ' + Math.max(0, objetivo - horas).toLocaleString('es-ES') + ' h. Solo cuentan las horas que anotas en cada entrada.</p></section>' +
+    view.innerHTML = '<section class="card"><h2>Horas registradas</h2><div class="prog big"><span class="bar"><i data-w="' + pct + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + objetivo + ' h</span></div><p class="muted small">Quedan ' + Math.max(0, objetivo - horas).toLocaleString('es-ES') + ' h sobre las 260 h del calendario (Anexo II). Solo cuentan las horas que anotas en cada entrada.</p></section>' +
       '<div class="actions"><a class="btn" href="#/diario/nuevo">+ Nueva entrada</a><a class="btn ghost" href="#/copia">Exportar</a></div>' +
       '<div class="callout c-avi"><span class="ctag">Confidencialidad</span>No anotes nombres de clientes, parques, ubicaciones, trabajadores ni documentación interna. Usa descripciones genéricas («un parque eólico», «la contrata de mantenimiento»).</div>' +
-      '<div class="list">' + (filas.length ? filas.map((f) => '<a class="item" href="#/diario/' + f.id + '"><span class="item-t">' + fmtFecha(f.fecha) + (f.horas ? ' · ' + esc(f.horas) + ' h' : '') + (f.ra ? ' · ' + esc(f.ra) : '') + '</span><span class="item-s">' + esc((f.actividad || '').slice(0, 140)) + '</span></a>').join('') : '<p class="muted pad">Todavía no hay entradas.</p>') + '</div>';
+      '<div class="list">' + (filas.length ? filas.map((f) => '<a class="item" href="#/diario/' + f.id + '"><span class="item-t">' + fmtFecha(f.fecha) + (f.horas ? ' · ' + esc(f.horas) + ' h' : '') + (codigosDe(f).length ? ' · ' + esc(codigosDe(f).map(raTexto).join(' · ')) : '') + '</span><span class="item-s">' + esc((f.actividad || '').slice(0, 140)) + '</span></a>').join('') : '<p class="muted pad">Todavía no hay entradas.</p>') + '</div>';
     anchos();
   };
 
@@ -309,12 +366,21 @@
     const [idBase, raPre] = String(id).split('/');
     id = idBase;
     const nuevo = id === 'nuevo';
-    const reg = nuevo ? { fecha: hoyISO(), horas: store === 'diario' ? 5 : undefined, estado: 'Pendiente', ra: raPre ? 'RA ' + raPre.charAt(0) + ', ' + raPre : '' } : await DB.get(store, Number(id));
+    const reg = nuevo ? { fecha: hoyISO(), horas: store === 'diario' ? 5 : undefined, estado: 'Pendiente', act: ACTS[raPre] ? raPre : '' } : await DB.get(store, Number(id));
     if (!reg) return V.noexiste();
-    setTitle(TITULOS[store][1], true); navActivo(store === 'diario' ? 'diario' : 'checklists');
+    const codsAntes = store === 'diario' ? codigosDe(reg) : [];
+    if (store === 'diario' && !reg.act) reg.act = codsAntes[0] || '';
+    const volverA = store === 'diario' ? (ACTS[raPre] ? '#/fct/' + ACTS[raPre].ra.id : '#/diario') : '#/medidas';
+    setTitle(TITULOS[store][1], true); navActivo(store === 'diario' ? 'fct' : 'checklists');
     view.innerHTML = '<form id="frm" class="ficha">' + CAMPOS[store].map(([k, lab, tipo, opts]) => {
       const v = reg[k] == null ? '' : reg[k];
       if (tipo === 'area') return '<label class="fld"><span>' + lab + '</span><textarea name="' + k + '" rows="4">' + esc(v) + '</textarea></label>';
+      if (tipo === 'act') {
+        const otros = codsAntes.filter((c) => c !== v);
+        return '<label class="fld"><span>' + lab + '</span><select name="' + k + '"><option value="">Sin vincular a una actividad</option>' +
+          FCT.ras.map((r) => '<optgroup label="' + esc(r.corto + ' · ' + r.tema) + '">' + r.actividades.map((a) => '<option value="' + a.cod + '"' + (a.cod === v ? ' selected' : '') + '>' + a.cod + ' · ' + esc(a.texto) + '</option>').join('') + '</optgroup>').join('') +
+          '</select>' + (otros.length ? '<small class="muted">Esta entrada también citaba: ' + esc(otros.join(', ')) + '. Si la guardas, se queda solo la actividad elegida; para las demás, crea otra entrada.</small>' : '') + '</label>';
+      }
       if (tipo === 'select') return '<label class="fld"><span>' + lab + '</span><select name="' + k + '">' + opts.map((o) => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></label>';
       return '<label class="fld"><span>' + lab + '</span><input name="' + k + '" type="' + tipo + '"' + (tipo === 'number' ? ' step="0.5" min="0" max="12" inputmode="decimal"' : '') + ' value="' + esc(v) + '"></label>';
     }).join('') +
@@ -324,39 +390,46 @@
       const fd = new FormData(e.target);
       const obj = nuevo ? {} : reg;
       CAMPOS[store].forEach(([k]) => { obj[k] = String(fd.get(k) || '').trim(); });
+      if (store === 'diario') obj.ra = raTexto(obj.act); // texto legible y compatible con versiones anteriores
       obj.ts = Date.now();
       await DB.put(store, obj);
       toast('Guardado');
-      location.hash = store === 'diario' ? '#/diario' : '#/medidas';
+      location.hash = volverA;
     });
     if (!nuevo) $('#b-del').addEventListener('click', async () => {
       if (!confirm('¿Borrar este registro? No se puede deshacer si no tienes copia.')) return;
-      await DB.del(store, reg.id); toast('Borrado'); location.hash = store === 'diario' ? '#/diario' : '#/medidas';
+      await DB.del(store, reg.id); toast('Borrado'); location.hash = volverA;
     });
   }
 
   /* ---------- Mi FCT: pestañas por resultado de aprendizaje ---------- */
-  function cuentaDiario(diario, cod) {
-    const re = new RegExp('(^|[^0-9a-z])' + cod + '([^a-z]|$)', 'i');
-    return diario.filter((d) => re.test(norm(d.ra || ''))).length;
-  }
+  function cuentaDiario(diario, cod) { return diario.filter((d) => codigosDe(d).includes(cod)).length; }
   V.fct = async (tab) => {
     if (!FCT.ras.length) return V.noexiste();
-    setTitle('Mi FCT', !!tab); navActivo('inicio');
+    setTitle('Mi FCT', !!tab); navActivo('fct');
     const st = (await DB.get('listas', 'fct')) || { id: 'fct', marcados: {}, notas: '', ts: 0 };
     const diario = await DB.all('diario');
     const horas = diario.reduce((n, f) => n + (parseFloat(f.horas) || 0), 0);
     const tabs = '<nav class="tabs" role="tablist"><a role="tab" href="#/fct" class="' + (!tab ? 'on' : '') + '">Resumen</a>' +
       FCT.ras.map((r) => '<a role="tab" href="#/fct/' + r.id + '" class="' + (tab === r.id ? 'on' : '') + '">' + esc(r.corto) + '</a>').join('') + '</nav>';
     let body = '';
+    const trabajada = (cod) => !!st.marcados[cod] || cuentaDiario(diario, cod) > 0;
     if (!tab) {
-      body = '<section class="card"><h2>Horas</h2><div class="prog big"><span class="bar"><i data-w="' + Math.min(100, Math.round(100 * horas / FCT.horas)) + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + FCT.horas + ' h</span></div></section>' +
+      const todas = FCT.ras.flatMap((r) => r.actividades);
+      const nTrab = todas.filter((a) => trabajada(a.cod)).length, nAnot = todas.filter((a) => cuentaDiario(diario, a.cod) > 0).length;
+      const nEvid = diario.filter((d) => (d.evidencia || '').trim()).length, sinVinc = diario.filter((d) => !codigosDe(d).length).length;
+      const ult = diario.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id).slice(0, 3);
+      body = '<section class="card"><h2>Horas</h2><div class="prog big"><span class="bar"><i data-w="' + Math.min(100, Math.round(100 * horas / FCT.horas)) + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + FCT.horas + ' h</span></div><p class="muted small">Total del calendario del Anexo II: 52 jornadas de 5 h.</p>' +
+        '<div class="stats"><div><b>' + nTrab + '/' + todas.length + '</b><span>actividades trabajadas</span></div><div><b>' + nAnot + '</b><span>con anotaciones</span></div><div><b>' + (todas.length - nTrab) + '</b><span>pendientes</span></div><div><b>' + nEvid + '</b><span>entradas con evidencia</span></div></div>' +
+        '<div class="actions"><a class="btn" href="#/diario/nuevo">+ Nueva entrada</a><a class="btn ghost" href="#/diario">Diario</a><button class="btn ghost" id="b-pi">Exportar para el PI</button></div></section>' +
         '<div class="list">' + FCT.ras.map((r) => {
-          const n = r.actividades.length, h = r.actividades.filter((a) => st.marcados[a.cod]).length;
-          const ent = r.actividades.reduce((k, a) => k + cuentaDiario(diario, a.cod), 0);
-          return '<a class="item" href="#/fct/' + r.id + '"><span class="item-k">' + esc(r.corto) + '</span><span class="item-t">' + esc(r.tema) + '</span><span class="item-s">' + esc(r.titulo) + '</span><span class="prog"><span class="bar"><i data-w="' + Math.round(100 * h / n) + '"></i></span>' + h + '/' + n + ' actividades · ' + ent + ' entradas</span></a>';
+          const n = r.actividades.length, h = r.actividades.filter((a) => trabajada(a.cod)).length;
+          const ent = diario.filter((d) => codigosDe(d).some((c) => ACTS[c].ra === r)).length;
+          return '<a class="item" href="#/fct/' + r.id + '"><span class="item-k">' + esc(r.corto) + '</span><span class="item-t">' + esc(r.tema) + '</span><span class="prog"><span class="bar"><i data-w="' + Math.round(100 * h / n) + '"></i></span>' + h + '/' + n + ' trabajadas · ' + ent + ' entrada' + (ent === 1 ? '' : 's') + '</span></a>';
         }).join('') + '</div>' +
-        '<div class="callout c-nota">' + esc(FCT.nota) + ' En el diario, escribe el código de la actividad en el campo «Resultado de aprendizaje» (por ejemplo «RA 5, 5a») para que se cuente aquí.</div>';
+        (ult.length ? '<section class="card"><h2>Últimas anotaciones</h2>' + ult.map((f) => filaEnlace('#/diario/' + f.id, fmtFecha(f.fecha) + (codigosDe(f).length ? ' · ' + codigosDe(f).join(', ') : ''), (f.actividad || '').slice(0, 90))).join('') + '</section>' : '') +
+        (sinVinc ? '<div class="callout c-emp"><span class="ctag">Revisar</span>' + sinVinc + ' entrada' + (sinVinc === 1 ? '' : 's') + ' del diario sin actividad vinculada. Ábrelas y elige la actividad para que cuenten aquí.</div>' : '') +
+        '<div class="callout c-nota">' + esc(FCT.nota) + '</div>';
     } else {
       const r = FCT.ras.find((x) => x.id === tab); if (!r) return V.noexiste();
       body = '<section class="card"><span class="item-k">' + esc(r.corto) + ' · ' + esc(r.tema) + '</span><h2 class="ra-t">' + esc(r.titulo) + '</h2>' +
@@ -366,8 +439,8 @@
           const enl = (a.fichas || []).filter((f) => FICHAS[f]).map((f) => '<a class="pill" href="#/f/' + f + '">' + esc(FICHAS[f].titulo) + '</a>').join('') +
             (a.listas || []).filter((l) => LISTAS[l]).map((l) => '<a class="pill pill-l" href="#/c/' + l + '">☑ ' + esc(LISTAS[l].titulo) + '</a>').join('');
           return '<section class="card act"><div class="act-h"><span class="code">' + esc(a.cod) + '</span><span class="act-t">' + esc(a.texto) + '</span></div>' +
-            '<label class="chk"><input type="checkbox" data-cod="' + esc(a.cod) + '"' + (st.marcados[a.cod] ? ' checked' : '') + '> Trabajada en la FCT</label>' +
-            '<p class="muted small">' + n + ' entrada' + (n === 1 ? '' : 's') + ' del diario con el código ' + esc(a.cod) + '</p>' +
+            (n ? '<p class="ok-line">✓ Trabajada: tiene anotaciones en el diario</p>' : '<label class="chk"><input type="checkbox" data-cod="' + esc(a.cod) + '"' + (st.marcados[a.cod] ? ' checked' : '') + '> Trabajada en la FCT (sin anotación todavía)</label>') +
+            '<p class="muted small">' + n + ' entrada' + (n === 1 ? '' : 's') + ' del diario vinculada' + (n === 1 ? '' : 's') + ' a ' + esc(a.cod) + '</p>' +
             '<details><summary>Cómo trabajarla y qué evidencia guardar</summary><div class="md">' + MD.render(a.como) + '</div>' + (enl ? '<div class="pills">' + enl + '</div>' : '') + '</details>' +
             '<div class="actions"><a class="btn ghost" href="#/diario/nuevo/' + a.cod + '">+ Anotar en el diario</a></div></section>';
         }).join('');
@@ -378,7 +451,31 @@
     view.querySelectorAll('input[data-cod]').forEach((cb) => cb.addEventListener('change', async () => {
       st.marcados[cb.dataset.cod] = cb.checked; st.ts = Date.now(); await DB.put('listas', st); toast(cb.checked ? 'Marcada como trabajada' : 'Desmarcada');
     }));
+    const bpi = $('#b-pi'); if (bpi) bpi.addEventListener('click', exportarPI);
   };
+
+  /* Diario agrupado por RA y actividad, para preparar el Proyecto Integrado y la memoria */
+  async function exportarPI() {
+    const filas = (await DB.all('diario')).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+    const horas = filas.reduce((n, f) => n + (parseFloat(f.horas) || 0), 0);
+    const bloque = (f) => {
+      let t = '#### ' + fmtFecha(f.fecha) + (f.horas ? ' (' + f.horas + ' h)' : '') + '\n\n';
+      CAMPOS.diario.slice(3).forEach(([k, lab]) => { if (f[k]) t += '**' + lab.replace(/ \(.*\)$/, '') + ':** ' + f[k] + '\n\n'; });
+      return t;
+    };
+    let md = '# Diario de aprendizaje FCT por resultados de aprendizaje\n\nExportado el ' + fmtFecha(hoyISO()) + '. Horas registradas: ' + horas + ' de ' + FCT.horas + ' h. Entradas: ' + filas.length + '.\n\n' +
+      '> Texto de trabajo personal. Revisa que no contenga nombres de clientes, instalaciones ni personas antes de usarlo en el Proyecto Integrado.\n\n';
+    FCT.ras.forEach((r) => {
+      md += '## ' + r.corto + '. ' + r.titulo + '\n\n';
+      r.actividades.forEach((a) => {
+        const fs = filas.filter((f) => codigosDe(f).includes(a.cod));
+        md += '### ' + a.cod + '. ' + a.texto + '\n\n' + (fs.length ? fs.map(bloque).join('') : '_Sin anotaciones._\n\n');
+      });
+    });
+    const sin = filas.filter((f) => !codigosDe(f).length);
+    if (sin.length) md += '## Entradas sin actividad vinculada\n\n' + sin.map(bloque).join('');
+    descargar('diario_por_RA_' + sello() + '.md', md, 'text/markdown;charset=utf-8');
+  }
 
   V.favoritos = async () => {
     setTitle('Favoritos', true); navActivo('mas');
@@ -398,6 +495,7 @@
     view.innerHTML = '<div class="card">' +
       filaEnlace('#/glosario', 'Glosario PRL y eólico', P.glosario.length + ' términos') +
       filaEnlace('#/favoritos', 'Favoritos') + filaEnlace('#/historial', 'Últimas consultas') +
+      filaEnlace('#/diario', 'Diario FCT', 'Todas las entradas') +
       filaEnlace('#/medidas', 'Registro de medidas correctoras') +
       filaEnlace('#/normas', 'Catálogo de normas citadas', 'Estado de verificación') +
       filaEnlace('#/copia', 'Copia de seguridad y exportación', 'JSON, CSV y Markdown') +
@@ -418,6 +516,7 @@
       '<div class="callout c-avi"><span class="ctag">Importante</span>Los datos solo están en este navegador. Si borras los datos de Chrome o desinstalas la app, se pierden. Haz una copia JSON cada semana (por ejemplo, el viernes al preparar la ficha de Moodle) y guárdala en tu Drive o en el ordenador.</div></section>' +
       '<section class="card"><h2>Exportar</h2><div class="stack">' +
       '<button class="btn" id="e-json">Copia completa (.json)</button>' +
+      '<button class="btn ghost" id="e-pi">Diario por RA para el PI (.md)</button>' +
       '<button class="btn ghost" id="e-csv">Diario en tabla (.csv, abre en Excel)</button>' +
       '<button class="btn ghost" id="e-md">Diario en texto (.md)</button>' +
       '<button class="btn ghost" id="e-mcsv">Medidas correctoras (.csv)</button></div></section>' +
@@ -425,10 +524,13 @@
       '<section class="card"><h2>Borrar todo</h2><p class="muted">Elimina diario, medidas, listas, favoritos e historial de este teléfono.</p><button class="btn ghost danger" id="b-wipe">Borrar todos mis datos</button></section>';
     $('#e-json').addEventListener('click', async () => descargar('prl-pocket_copia_' + sello() + '.json', JSON.stringify(await DB.exportAll(), null, 2), 'application/json'));
     const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    $('#e-pi').addEventListener('click', exportarPI);
     $('#e-csv').addEventListener('click', async () => {
       const filas = (await DB.all('diario')).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
       const cols = CAMPOS.diario.map((c) => c[0]);
-      const csv = '﻿' + CAMPOS.diario.map((c) => csvCell(c[1])).join(';') + '\r\n' + filas.map((f) => cols.map((k) => csvCell(k === 'fecha' ? fmtFecha(f[k]) : f[k])).join(';')).join('\r\n');
+      const val = (f, k) => (k === 'fecha' ? fmtFecha(f[k]) : k === 'act' ? codigosDe(f).join(' ') : f[k]);
+      const csv = '\ufeff' + ['RA'].concat(CAMPOS.diario.map((c) => c[1])).map(csvCell).join(';') + '\r\n' +
+        filas.map((f) => [codigosDe(f).map((c) => ACTS[c].ra.corto).filter((x, j, a) => a.indexOf(x) === j).join(' ')].concat(cols.map((k) => val(f, k))).map(csvCell).join(';')).join('\r\n');
       descargar('diario_fct_' + sello() + '.csv', csv, 'text/csv;charset=utf-8');
     });
     $('#e-mcsv').addEventListener('click', async () => {
@@ -441,7 +543,7 @@
       const filas = (await DB.all('diario')).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
       let md = '# Diario de aprendizaje FCT\n\nExportado el ' + fmtFecha(hoyISO()) + '\n\n';
       filas.forEach((f) => {
-        md += '## ' + fmtFecha(f.fecha) + (f.horas ? ' (' + f.horas + ' h)' : '') + (f.ra ? ' · ' + f.ra : '') + '\n\n';
+        md += '## ' + fmtFecha(f.fecha) + (f.horas ? ' (' + f.horas + ' h)' : '') + (codigosDe(f).length ? ' · ' + codigosDe(f).map(raTexto).join(' · ') : '') + '\n\n';
         CAMPOS.diario.slice(3).forEach(([k, lab]) => { if (f[k]) md += '**' + lab + ':** ' + f[k] + '\n\n'; });
       });
       descargar('diario_fct_' + sello() + '.md', md, 'text/markdown;charset=utf-8');
@@ -449,11 +551,18 @@
     $('#i-go').addEventListener('click', async () => {
       const file = $('#i-file').files[0]; if (!file) return toast('Elige un archivo');
       try {
-        const obj = JSON.parse(await file.text());
+        if (file.size > 20 * 1024 * 1024) throw new Error('el archivo es demasiado grande');
+        let obj; try { obj = JSON.parse(await file.text()); } catch (e) { throw new Error('el archivo no es un JSON válido'); }
+        const datos = DB.validar(obj); // comprueba todo antes de tocar nada
+        const n = datos.diario ? datos.diario.length : 0;
         const rep = $('#i-rep').checked;
-        if (rep && !confirm('Se sustituirán todos los datos actuales por los del archivo. ¿Continuar?')) return;
-        await DB.importAll(obj, rep); toast('Copia importada'); V.copia();
-      } catch (err) { toast('No se pudo importar: ' + err.message); }
+        if (rep) {
+          if (!confirm('El archivo es válido (' + n + ' entradas de diario). Se sustituirán TODOS los datos actuales. Antes se descargará una copia automática de lo que tienes ahora. ¿Continuar?')) return;
+          descargar('prl-pocket_antes_de_restaurar_' + sello() + '.json', JSON.stringify(await DB.exportAll(), null, 2), 'application/json');
+        }
+        const r = await DB.importAll(obj, rep);
+        toast('Copia importada: ' + (r.diario || 0) + ' entradas de diario'); V.copia();
+      } catch (err) { toast('No se pudo importar: ' + err.message + '. No se ha cambiado nada.'); }
     });
     $('#b-wipe').addEventListener('click', async () => {
       if (!confirm('¿Seguro? Se borrarán todos tus registros de este teléfono.')) return;
@@ -467,6 +576,7 @@
     const persist = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
     view.innerHTML = '<article class="ficha md">' + MD.render(
       '## PRL Pocket\n\nVersión del contenido: **' + P.version + '** (' + P.fechaContenido + ').\n\nHerramienta personal de consulta y apoyo al aprendizaje durante la FCT del CFGS de Prevención de Riesgos Profesionales. **No es una aplicación oficial de ninguna empresa** ni contiene información de empresas, clientes ni procedimientos internos.\n\n' +
+      '## Cómo leer las fichas\n\n> LEY: obligación recogida en una norma.\n\n> TÉCNICA: criterio técnico (NTP, guías del INSST, normas UNE).\n\n> EMPRESA: depende del procedimiento interno, el permiso de trabajo o las instrucciones de la empresa y del fabricante.\n\n' +
       '## Privacidad\n\n- Sin cuentas, sin servidores, sin IA y sin analítica.\n- La app no puede conectarse a ningún sitio externo (lo impide su política de seguridad).\n- Diario, listas, medidas y favoritos se guardan solo en este teléfono (IndexedDB).\n\n' +
       '## Límites del contenido\n\n> AVISO: El contenido es una base de estudio. No sustituye a la evaluación de riesgos, a los procedimientos y permisos de trabajo de la empresa, a las instrucciones del fabricante ni al criterio del técnico competente. Las normas aparecen como «no verificadas» hasta que se comprueben en el BOE consolidado.\n\n' +
       '## Funcionamiento sin conexión\n\nTodo el contenido se descarga al instalar la app. Cuando publiques una versión nueva y abras la app con conexión, aparecerá el aviso «Actualizar».\n\nAlmacenamiento persistente concedido: **' + (persist ? 'sí' : 'no (Chrome puede liberar espacio si el teléfono va muy lleno; haz copias)') + '**.'
