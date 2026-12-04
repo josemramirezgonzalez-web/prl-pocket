@@ -64,6 +64,8 @@
     });
     return out;
   }
+  if (FCT.practico) INDICE.push({ tipo: 'fct', id: 'org', titulo: 'Organización de mi FCT', sub: 'Mi FCT · primer día, tutores, ficha semanal', href: '#/fct', t: norm('organizacion fct primer dia tutora ficha semanal moodle'), c: norm(MD.plain(FCT.practico)), raw: MD.plain(FCT.practico), ti: norm('Organización de mi FCT') });
+
   function buscar(q) {
     const terms = terminos(q);
     if (!terms.length) return { res: [], parcial: false, terms };
@@ -430,6 +432,7 @@
         (ult.length ? '<section class="card"><h2>Últimas anotaciones</h2>' + ult.map((f) => filaEnlace('#/diario/' + f.id, fmtFecha(f.fecha) + (codigosDe(f).length ? ' · ' + codigosDe(f).join(', ') : ''), (f.actividad || '').slice(0, 90))).join('') + '</section>' : '') +
         (sinVinc ? '<div class="callout c-emp"><span class="ctag">Revisar</span>' + sinVinc + ' entrada' + (sinVinc === 1 ? '' : 's') + ' del diario sin actividad vinculada. Ábrelas y elige la actividad para que cuenten aquí.</div>' : '') +
         '<div class="callout c-nota">' + esc(FCT.nota) + '</div>';
+      if (FCT.practico) body = '<details class="card org"' + (diario.length ? '' : ' open') + '><summary>Organización de mi FCT: primer día, tutores y ficha semanal</summary><div class="md">' + MD.render(FCT.practico) + '</div></details>' + body;
     } else {
       const r = FCT.ras.find((x) => x.id === tab); if (!r) return V.noexiste();
       body = '<section class="card"><span class="item-k">' + esc(r.corto) + ' · ' + esc(r.tema) + '</span><h2 class="ra-t">' + esc(r.titulo) + '</h2>' +

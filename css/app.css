@@ -203,3 +203,4 @@ details summary { cursor: pointer; font-weight: 600; color: var(--pri); min-heig
 .ok-line { color: var(--tec); font-weight: 600; margin: 8px 0 0; min-height: 32px; }
 .fld small { display: block; margin-top: 4px; font-size: .8rem; }
 .tile { min-height: 84px; padding: 12px; }
+.org summary { min-height: 44px; }

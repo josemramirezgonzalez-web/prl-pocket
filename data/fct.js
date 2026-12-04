@@ -7,6 +7,29 @@ PRL.fct = {
   titulo: 'Mi FCT: resultados de aprendizaje',
   horas: 260,
   nota: 'Programa formativo del Anexo I (curso 2026/2027). Las actividades reales las decide la empresa: esta guía te ayuda a reconocer en qué RA encaja lo que haces y qué evidencia guardar, sin datos de clientes ni de personas.',
+  /* Organización práctica de la FCT. La web es pública: aquí van cargos, no nombres de personas. */
+  practico: `
+### Primer día: miércoles 9/12/2026
+- Llegada a las **9:30** (no a las 9:00).
+- Preguntar en recepción por la persona de **Informática**, que entrega el equipo informático y presenta a la tutora.
+- No hace falta llevar nada.
+
+### Tutores
+- **Tutora en el día a día:** técnica de PRL de la empresa, con la que se trabaja codo a codo.
+- **Tutor de empresa en el acuerdo (Anexo II):** firma las fichas semanales.
+- **Tutora del centro educativo:** hace el seguimiento en Moodle.
+
+### Ficha semanal
+1. Rellenarla en Word con la plantilla del centro.
+2. Que la **revise la tutora** de la empresa.
+3. Firma del alumno y **firma y sello de la empresa** (tutor del acuerdo).
+4. Pasarla a **PDF**.
+5. Subirla a **Moodle > módulo FCT > «Seguimiento de la FCT»** cada semana.
+
+> AVISO: No hay visitas a instalaciones previstas. Si surge alguna, las condiciones de acceso, EPI y fotos las marca la empresa.
+
+> EMPRESA: Horario de referencia del Anexo II: 9:00 a 14:00, modificable según las necesidades de la empresa. Anota en el diario las horas reales de cada jornada.
+`,
   ras: [
     {
       id: 'RA1',

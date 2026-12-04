@@ -1,6 +1,11 @@
-# PRL Pocket · versión 1.2.0 (29/11/2026)
+# PRL Pocket · versión 1.3.0 (04/12/2026)
 
 Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funciona sin conexión, sin cuentas, sin servidores y sin IA. No es una aplicación oficial de ninguna empresa y no contiene información de empresas ni de clientes.
+
+## Cambios de la versión 1.3.0
+
+- Mi FCT > Resumen: nuevo bloque «Organización de mi FCT» con el primer día (9/12 a las 9:30, preguntar por Informática), los tutores por su función y los pasos de la ficha semanal (Word, revisión de la tutora, firmas y sello, PDF, Moodle > «Seguimiento de la FCT»). Se edita en `data/fct.js`, campo `practico`.
+- Como la web es pública, aparecen cargos y no nombres de personas.
 
 ## Cambios de la versión 1.2.0
 
@@ -36,7 +41,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.2.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
