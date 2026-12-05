@@ -3,7 +3,7 @@
    Edita aquí: versión del contenido y estado de cada norma.
    ========================================================= */
 window.PRL = {
-  version: '1.3.1',
+  version: '1.3.2',
   fechaContenido: '05/12/2026',
   modulos: [],
   checklists: [],
@@ -17,7 +17,8 @@ window.PRL = {
              'derogada'   (el BOE consolidado la marca como «Disposición derogada»)
              'no verificada' (pendiente de comprobar su vigencia en el BOE consolidado)
      Comprobación del 05/12/2026 en www.boe.es (versión consolidada). Los reglamentos
-     europeos, las normas UNE y GWO no están en el BOE consolidado: siguen «no verificadas». */
+     europeos se comprobaron el mismo día en EUR-Lex. Las normas UNE y GWO no tienen texto
+     consolidado público: siguen «no verificadas». */
   /* La fecha entre paréntesis es la de la última actualización consolidada que muestra el BOE.
      Cuando la compruebes en www.boe.es, cambia el estado y pon la fecha. */
   normas: {
@@ -29,7 +30,7 @@ window.PRL = {
     CARGAS:    { cita: 'RD 487/1997, de 14 de abril, manipulación manual de cargas (sin modificaciones: texto inicial)', estado: 'verificada', comprobada: '05/12/2026' },
     PVD:       { cita: 'RD 488/1997, de 14 de abril, equipos con pantallas de visualización (sin modificaciones: texto inicial)', estado: 'verificada', comprobada: '05/12/2026' },
     EPI:       { cita: 'RD 773/1997, de 30 de mayo, utilización de equipos de protección individual (última actualización consolidada 08/12/2021)', estado: 'verificada', comprobada: '05/12/2026' },
-    EPI_UE:    { cita: 'Reglamento (UE) 2016/425, equipos de protección individual (comercialización)', estado: 'no verificada', comprobada: '' },
+    EPI_UE:    { cita: 'Reglamento (UE) 2016/425, equipos de protección individual (comercialización). En vigor según EUR-Lex; versión consolidada de 29/05/2026', estado: 'verificada', comprobada: '05/12/2026' },
     EQUIPOS:   { cita: 'RD 1215/1997, de 18 de julio, utilización de equipos de trabajo (modificado por RD 2177/2004 en trabajos temporales en altura; última actualización consolidada 13/11/2004)', estado: 'verificada', comprobada: '05/12/2026' },
     MAQUINAS:  { cita: 'RD 1644/2008, de 10 de octubre, comercialización y puesta en servicio de máquinas (última actualización consolidada 10/04/2026)', estado: 'verificada', comprobada: '05/12/2026' },
     ELEC:      { cita: 'RD 614/2001, de 8 de junio, protección frente al riesgo eléctrico (sin modificaciones: texto inicial)', estado: 'verificada', comprobada: '05/12/2026' },
@@ -38,8 +39,8 @@ window.PRL = {
     RUIDO:     { cita: 'RD 286/2006, de 10 de marzo, exposición al ruido (sin modificaciones: texto inicial)', estado: 'verificada', comprobada: '05/12/2026' },
     QUIMICOS:  { cita: 'RD 374/2001, de 6 de abril, agentes químicos (última actualización consolidada 23/10/2026)', estado: 'verificada', comprobada: '05/12/2026' },
     CANCER:    { cita: 'RD 665/1997, de 12 de mayo, agentes cancerígenos, mutágenos y reprotóxicos (última actualización consolidada 23/10/2026)', estado: 'verificada', comprobada: '05/12/2026' },
-    CLP:       { cita: 'Reglamento (CE) 1272/2008 (CLP), clasificación, etiquetado y envasado', estado: 'no verificada', comprobada: '' },
-    REACH:     { cita: 'Reglamento (CE) 1907/2006 (REACH), incluidas las fichas de datos de seguridad', estado: 'no verificada', comprobada: '' },
+    CLP:       { cita: 'Reglamento (CE) 1272/2008 (CLP), clasificación, etiquetado y envasado. En vigor según EUR-Lex; versión consolidada de 01/07/2026', estado: 'verificada', comprobada: '05/12/2026' },
+    REACH:     { cita: 'Reglamento (CE) 1907/2006 (REACH), incluidas las fichas de datos de seguridad. En vigor según EUR-Lex; versión consolidada de 22/06/2026', estado: 'verificada', comprobada: '05/12/2026' },
     ATEX:      { cita: 'RD 681/2003, de 12 de junio, atmósferas explosivas en el lugar de trabajo (sin modificaciones: texto inicial)', estado: 'verificada', comprobada: '05/12/2026' },
     OBRAS:     { cita: 'RD 1627/1997, de 24 de octubre, obras de construcción (última actualización consolidada 23/03/2010)', estado: 'verificada', comprobada: '05/12/2026' },
     SUBCONT:   { cita: 'Ley 32/2006, de 18 de octubre, subcontratación en el sector de la construcción (última actualización consolidada 30/12/2021)', estado: 'verificada', comprobada: '05/12/2026' },

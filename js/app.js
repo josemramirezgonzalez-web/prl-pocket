@@ -508,7 +508,7 @@
   V.normas = async () => {
     setTitle('Normas citadas', true); navActivo('mas');
     const usos = {}; Object.values(FICHAS).forEach((f) => (f.normas || []).forEach((k) => { (usos[k] = usos[k] || []).push(f); }));
-    view.innerHTML = '<section class="intro"><p>Normas citadas en las fichas. Las marcadas como «verificada» se comprobaron en la versión consolidada de www.boe.es en la fecha indicada. Las «no verificadas» (reglamentos europeos, normas UNE y GWO) se comprueban en EUR-Lex o en su fuente. Antes de citar una norma en un informe, vuelve a mirar su versión consolidada: puede haber cambiado después.</p></section><div class="list">' +
+    view.innerHTML = '<section class="intro"><p>Normas citadas en las fichas. Las marcadas como «verificada» se comprobaron en la fecha indicada: las españolas en la versión consolidada de www.boe.es y los reglamentos europeos en EUR-Lex. Las «no verificadas» (normas UNE y GWO) no tienen texto consolidado público y se consultan en su fuente. Antes de citar una norma en un informe, vuelve a mirar su versión consolidada: puede haber cambiado después.</p></section><div class="list">' +
       Object.entries(P.normas).map(([k, n]) => '<div class="item"><span class="item-t">' + esc(n.cita) + '</span><span class="item-s"><span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : n.estado === 'derogada' ? 'b-no">derogada (comprobado ' + esc(n.comprobada) + ')' : 'b-no">no verificada') + '</span> ' + (usos[k] ? 'Citada en: ' + usos[k].map((f) => '<a href="#/f/' + f.id + '">' + esc(f.titulo) + '</a>').join(', ') : '') + '</span></div>').join('') + '</div>';
   };
 

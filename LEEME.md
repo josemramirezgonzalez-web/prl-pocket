@@ -1,4 +1,9 @@
-# PRL Pocket · versión 1.3.1 (05/12/2026)
+# PRL Pocket · versión 1.3.2 (05/12/2026)
+
+## Cambios de la versión 1.3.2
+
+- Reglamentos europeos comprobados el 05/12/2026 en EUR-Lex: EPI (UE) 2016/425, CLP 1272/2008 y REACH 1907/2006 están en vigor y pasan a «verificada», con la fecha de su versión consolidada.
+- Solo siguen «no verificadas» las normas UNE y los estándares GWO, que no tienen texto consolidado público.
 
 ## Cambios de la versión 1.3.1
 
@@ -48,7 +53,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.1` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.2` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
