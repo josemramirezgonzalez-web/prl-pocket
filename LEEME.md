@@ -109,7 +109,7 @@ Crea `data/nuevo.js` copiando la estructura de otro módulo, y añade su nombre 
 
 - Se guardan solo en el navegador del teléfono (IndexedDB). Si borras los datos de Chrome o desinstalas la app, se pierden.
 - **Más > Copia de seguridad**: copia completa `.json` (para restaurar), diario en `.csv` (Excel) y `.md`, y medidas en `.csv`.
-- Recomendación: copia `.json` cada viernes, al preparar la ficha de Moodle, y guárdala en tu carpeta `Practicas_FCT_INERCO`.
+- Recomendación: copia `.json` cada viernes, al preparar la ficha de Moodle, y guárdala en tu carpeta de prácticas.
 - Para pasar los datos a otro móvil: exporta el `.json` y usa **Restaurar copia** en el nuevo.
 
 ## 5. Privacidad y confidencialidad
