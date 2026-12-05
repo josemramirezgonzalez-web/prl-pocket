@@ -1,4 +1,11 @@
-# PRL Pocket · versión 1.3.0 (04/12/2026)
+# PRL Pocket · versión 1.3.1 (05/12/2026)
+
+## Cambios de la versión 1.3.1
+
+- Normas: comprobadas el 05/12/2026 en la versión consolidada de www.boe.es. 25 normas españolas pasan a «verificada» con su fecha y la de su última actualización consolidada. El RD 393/2007 aparece como «derogada», porque el BOE lo marca como «Disposición derogada».
+- Siguen «no verificadas» las que no están en el BOE consolidado: reglamentos europeos (EPI, CLP y REACH), normas UNE y estándares GWO. Se comprueban en EUR-Lex o en su fuente.
+- La app muestra el nuevo estado «derogada» en las fichas y en el catálogo de normas.
+- Emergencias: el aviso sobre la Directriz Básica 2026 indica que el BOE ya marca el RD 393/2007 como derogado.
 
 Aplicación web progresiva (PWA) personal de consulta de PRL para la FCT. Funciona sin conexión, sin cuentas, sin servidores y sin IA. No es una aplicación oficial de ninguna empresa y no contiene información de empresas ni de clientes.
 
@@ -41,7 +48,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.1` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
@@ -103,8 +110,8 @@ Crea `data/nuevo.js` copiando la estructura de otro módulo, y añade su nombre 
 ## 6. Límites del contenido
 
 - Las fichas distinguen **Legislación**, **Recomendación técnica** y **Verificar con la empresa**.
-- Todas las normas figuran como «no verificadas» hasta que se compruebe su vigencia en el BOE consolidado.
-- Novedad a revisar: la Directriz Básica de autoprotección (Orden INT/1068/2026) sustituye al RD 393/2007 como marco estatal; y el RD 164/2025 sustituye al RD 2267/2004 en establecimientos industriales.
+- Cada norma indica si se comprobó en el BOE consolidado y en qué fecha (última comprobación: 05/12/2026). Antes de citarla en un informe, vuelve a mirar su versión consolidada.
+- La Directriz Básica de autoprotección (Orden INT/1068/2026) sustituye al RD 393/2007 como marco estatal, y el RD 164/2025 sustituye al RD 2267/2004 en establecimientos industriales.
 - GWO: solo información pública general; cualquier dato concreto se comprueba en globalwindsafety.org.
 - Los procedimientos, permisos de trabajo e instrucciones de la empresa y del fabricante son siempre los que mandan.
 

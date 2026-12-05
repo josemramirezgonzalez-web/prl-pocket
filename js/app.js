@@ -190,7 +190,7 @@
     const fav = await DB.get('favoritos', id);
     const normas = (f.normas || []).map((k) => {
       const n = P.normas[k]; if (!n) return '<li>' + esc(k) + ' <span class="badge b-no">no catalogada</span></li>';
-      return '<li>' + esc(n.cita) + ' <span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : 'b-no">no verificada') + '</span></li>';
+      return '<li>' + esc(n.cita) + ' <span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : n.estado === 'derogada' ? 'b-no">derogada (comprobado ' + esc(n.comprobada) + ')' : 'b-no">no verificada') + '</span></li>';
     }).join('');
     const idx = m.fichas.indexOf(f), prev = m.fichas[idx - 1], next = m.fichas[idx + 1];
     view.innerHTML = '<article class="ficha">' +
@@ -508,8 +508,8 @@
   V.normas = async () => {
     setTitle('Normas citadas', true); navActivo('mas');
     const usos = {}; Object.values(FICHAS).forEach((f) => (f.normas || []).forEach((k) => { (usos[k] = usos[k] || []).push(f); }));
-    view.innerHTML = '<section class="intro"><p>Normas citadas en las fichas. Ninguna se ha marcado como verificada: antes de citarla en un informe, comprueba la versión consolidada y su vigencia en www.boe.es (o en el DOUE para reglamentos europeos) y actualiza su estado en <code>data/config.js</code>.</p></section><div class="list">' +
-      Object.entries(P.normas).map(([k, n]) => '<div class="item"><span class="item-t">' + esc(n.cita) + '</span><span class="item-s"><span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : 'b-no">no verificada') + '</span> ' + (usos[k] ? 'Citada en: ' + usos[k].map((f) => '<a href="#/f/' + f.id + '">' + esc(f.titulo) + '</a>').join(', ') : '') + '</span></div>').join('') + '</div>';
+    view.innerHTML = '<section class="intro"><p>Normas citadas en las fichas. Las marcadas como «verificada» se comprobaron en la versión consolidada de www.boe.es en la fecha indicada. Las «no verificadas» (reglamentos europeos, normas UNE y GWO) se comprueban en EUR-Lex o en su fuente. Antes de citar una norma en un informe, vuelve a mirar su versión consolidada: puede haber cambiado después.</p></section><div class="list">' +
+      Object.entries(P.normas).map(([k, n]) => '<div class="item"><span class="item-t">' + esc(n.cita) + '</span><span class="item-s"><span class="badge ' + (n.estado === 'verificada' ? 'b-ok">verificada ' + esc(n.comprobada) : n.estado === 'derogada' ? 'b-no">derogada (comprobado ' + esc(n.comprobada) + ')' : 'b-no">no verificada') + '</span> ' + (usos[k] ? 'Citada en: ' + usos[k].map((f) => '<a href="#/f/' + f.id + '">' + esc(f.titulo) + '</a>').join(', ') : '') + '</span></div>').join('') + '</div>';
   };
 
   V.copia = async () => {
@@ -581,7 +581,7 @@
       '## PRL Pocket\n\nVersión del contenido: **' + P.version + '** (' + P.fechaContenido + ').\n\nHerramienta personal de consulta y apoyo al aprendizaje durante la FCT del CFGS de Prevención de Riesgos Profesionales. **No es una aplicación oficial de ninguna empresa** ni contiene información de empresas, clientes ni procedimientos internos.\n\n' +
       '## Cómo leer las fichas\n\n> LEY: obligación recogida en una norma.\n\n> TÉCNICA: criterio técnico (NTP, guías del INSST, normas UNE).\n\n> EMPRESA: depende del procedimiento interno, el permiso de trabajo o las instrucciones de la empresa y del fabricante.\n\n' +
       '## Privacidad\n\n- Sin cuentas, sin servidores, sin IA y sin analítica.\n- La app no puede conectarse a ningún sitio externo (lo impide su política de seguridad).\n- Diario, listas, medidas y favoritos se guardan solo en este teléfono (IndexedDB).\n\n' +
-      '## Límites del contenido\n\n> AVISO: El contenido es una base de estudio. No sustituye a la evaluación de riesgos, a los procedimientos y permisos de trabajo de la empresa, a las instrucciones del fabricante ni al criterio del técnico competente. Las normas aparecen como «no verificadas» hasta que se comprueben en el BOE consolidado.\n\n' +
+      '## Límites del contenido\n\n> AVISO: El contenido es una base de estudio. No sustituye a la evaluación de riesgos, a los procedimientos y permisos de trabajo de la empresa, a las instrucciones del fabricante ni al criterio del técnico competente. Cada norma indica si se comprobó en el BOE consolidado y en qué fecha; vuelve a comprobarla antes de citarla.\n\n' +
       '## Funcionamiento sin conexión\n\nTodo el contenido se descarga al instalar la app. Cuando publiques una versión nueva y abras la app con conexión, aparecerá el aviso «Actualizar».\n\nAlmacenamiento persistente concedido: **' + (persist ? 'sí' : 'no (Chrome puede liberar espacio si el teléfono va muy lleno; haz copias)') + '**.'
     ) + '</article>';
   };

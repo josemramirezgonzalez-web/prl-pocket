@@ -22,7 +22,7 @@ PRL.modulo({
 
 > LEY: Art. 20 LPRL: analizar las posibles situaciones de emergencia, adoptar medidas de primeros auxilios, lucha contra incendios y evacuación, designar al personal encargado, darle formación y medios, comprobar periódicamente su funcionamiento y organizar la relación con servicios externos.
 
-> AVISO: Novedad de 2026. La Orden INT/1068/2026, de 7 de octubre (BOE de 10/10/2026), publica la Directriz Básica de Planificación de Protección Civil de autoprotección, en vigor desde el 11/10/2026, que sustituye al RD 393/2007 como marco estatal de referencia. Comprueba en el BOE la disposición que fija el relevo, el catálogo de actividades del anexo I y si tu comunidad autónoma ha adaptado su normativa. Muchos planes y libros aún citan el RD 393/2007.
+> AVISO: Novedad de 2026. La Orden INT/1068/2026, de 7 de octubre (BOE de 10/10/2026), publica la Directriz Básica de Planificación de Protección Civil de autoprotección, en vigor desde el 11/10/2026, que sustituye al RD 393/2007 como marco estatal de referencia. El BOE consolidado ya marca el RD 393/2007 como «Disposición derogada» (comprobado el 05/12/2026). Comprueba el catálogo de actividades del anexo I y si tu comunidad autónoma ha adaptado su normativa. Muchos planes y libros aún citan el RD 393/2007.
 
 > LEY: Para incendios: RIPCI (RD 513/2017) y reglamento de seguridad contra incendios en establecimientos industriales (RD 164/2025, que sustituye al RD 2267/2004; comprobar texto vigente), además del CTE DB-SI en edificios no industriales.
 
