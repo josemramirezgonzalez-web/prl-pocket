@@ -3,7 +3,7 @@
    Edita aquí: versión del contenido y estado de cada norma.
    ========================================================= */
 window.PRL = {
-  version: '1.3.3',
+  version: '1.3.4',
   fechaContenido: '05/12/2026',
   modulos: [],
   checklists: [],

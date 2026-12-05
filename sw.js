@@ -1,7 +1,7 @@
 /* Service Worker de PRL Pocket.
    IMPORTANTE: cada vez que cambies cualquier archivo, sube el número de VERSION
    (por ejemplo 1.0.0 -> 1.0.1). Así el móvil descarga el contenido nuevo. */
-const VERSION = '1.3.3';
+const VERSION = '1.3.4';
 const CACHE = 'prl-pocket-' + VERSION;
 
 const ARCHIVOS = [
@@ -29,7 +29,9 @@ const ARCHIVOS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)));
+  // cache: 'reload' obliga a descargar cada archivo del servidor y no de la caché HTTP del navegador.
+  // Sin esto, una versión nueva podía guardarse con archivos de la versión anterior.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (e) => {

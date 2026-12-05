@@ -1,10 +1,14 @@
-# PRL Pocket · versión 1.3.3 (05/12/2026)
+# PRL Pocket · versión 1.3.4 (05/12/2026)
 
 ## Cambios de la versión 1.3.3
 
 - Normas UNE comprobadas el 05/12/2026 en el catálogo de AENOR, con su edición en vigor: UNE-EN ISO 45001:2023 (+A1:2024), UNE-EN 50110-1:2024 y las de protección contra caídas (363:2018, 361:2002, 362:2005, 355:2002, 353-1:2014+A1:2017, 353-2:2024 y 795:2012).
 - GWO comprobado en globalwindsafety.org: BST V20 y BTT V11, vigentes desde el 10/03/2026.
 - Ya no queda ninguna norma «no verificada».
+
+## Cambios de la versión 1.3.4
+
+- Corrige la actualización: al instalar una versión nueva, la app descarga cada archivo del servidor en vez de reutilizar copias antiguas del navegador (antes podía seguir mostrando la versión anterior). También busca actualizaciones cada vez que vuelves a abrirla.
 
 ## Cambios de la versión 1.3.2
 
@@ -59,7 +63,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.3` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.4` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
