@@ -3,7 +3,7 @@
    Edita aquí: versión del contenido y estado de cada norma.
    ========================================================= */
 window.PRL = {
-  version: '1.3.2',
+  version: '1.3.3',
   fechaContenido: '05/12/2026',
   modulos: [],
   checklists: [],
@@ -17,8 +17,8 @@ window.PRL = {
              'derogada'   (el BOE consolidado la marca como «Disposición derogada»)
              'no verificada' (pendiente de comprobar su vigencia en el BOE consolidado)
      Comprobación del 05/12/2026 en www.boe.es (versión consolidada). Los reglamentos
-     europeos se comprobaron el mismo día en EUR-Lex. Las normas UNE y GWO no tienen texto
-     consolidado público: siguen «no verificadas». */
+     europeos se comprobaron el mismo día en EUR-Lex, las normas UNE en el catálogo de AENOR
+     (edición en vigor) y GWO en globalwindsafety.org (versión vigente del estándar). */
   /* La fecha entre paréntesis es la de la última actualización consolidada que muestra el BOE.
      Cuando la compruebes en www.boe.es, cambia el estado y pon la fecha. */
   normas: {
@@ -51,9 +51,9 @@ window.PRL = {
     DBA2026:   { cita: 'Orden INT/1068/2026, de 7 de octubre (BOE núm. 252, de 10/10/2026), que publica la Directriz Básica de Planificación de Protección Civil de autoprotección. Es el marco estatal que sustituye al RD 393/2007. Comprobar la normativa autonómica', estado: 'verificada', comprobada: '05/12/2026' },
     NBA2007:   { cita: 'RD 393/2007, Norma Básica de Autoprotección. El BOE consolidado la marca como «Disposición derogada» (actualización de 10/10/2026). Solo como referencia histórica: ver Directriz Básica 2026', estado: 'derogada', comprobada: '05/12/2026' },
     MUTUAS:    { cita: 'RD 1299/2006, cuadro de enfermedades profesionales (última actualización consolidada 05/05/2018)', estado: 'verificada', comprobada: '05/12/2026' },
-    ISO45001:  { cita: 'UNE-EN ISO 45001, sistemas de gestión de la seguridad y salud en el trabajo (norma voluntaria, certificable)', estado: 'no verificada', comprobada: '' },
-    EN365:     { cita: 'UNE-EN 363 / 361 / 362 / 355 / 353 / 795 (sistemas y equipos de protección contra caídas; normas técnicas voluntarias)', estado: 'no verificada', comprobada: '' },
-    EN50110:   { cita: 'UNE-EN 50110-1, explotación de instalaciones eléctricas (norma técnica voluntaria)', estado: 'no verificada', comprobada: '' },
-    GWO:       { cita: 'Global Wind Organisation: estándares de formación publicados en globalwindsafety.org (estándar privado del sector, no es norma legal)', estado: 'no verificada', comprobada: '' }
+    ISO45001:  { cita: 'UNE-EN ISO 45001:2023 y su modificación A1:2024, sistemas de gestión de la seguridad y salud en el trabajo (norma voluntaria, certificable). En vigor según el catálogo de AENOR', estado: 'verificada', comprobada: '05/12/2026' },
+    EN365:     { cita: 'Protección contra caídas (normas técnicas voluntarias). Ediciones en vigor según el catálogo de AENOR: UNE-EN 363:2018 (sistemas), UNE-EN 361:2002 (arneses), UNE-EN 362:2005 (conectores), UNE-EN 355:2002 (absorbedores), UNE-EN 353-1:2014+A1:2017 (línea rígida), UNE-EN 353-2:2024 (línea flexible) y UNE-EN 795:2012 (dispositivos de anclaje)', estado: 'verificada', comprobada: '05/12/2026' },
+    EN50110:   { cita: 'UNE-EN 50110-1:2024, explotación de instalaciones eléctricas, parte 1 (norma técnica voluntaria; anula la edición de 2014). En vigor según el catálogo de AENOR', estado: 'verificada', comprobada: '05/12/2026' },
+    GWO:       { cita: 'Global Wind Organisation: estándares de formación (estándar privado del sector, no es norma legal). Versiones vigentes en globalwindsafety.org desde el 10/03/2026: BST V20 y BTT V11', estado: 'verificada', comprobada: '05/12/2026' }
   }
 };
