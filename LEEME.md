@@ -1,4 +1,12 @@
-# PRL Pocket · versión 1.5.1 (06/12/2026)
+# PRL Pocket · versión 1.5.2 (06/12/2026)
+
+## Cambios de la versión 1.5.2
+
+- Ficha semanal en **Word (.docx)**: botón «Descargar Word (.docx)» en cada semana. Misma estructura que la plantilla del centro: A4 apaisado, «Hoja n de 12», cabecera, tabla de lunes a viernes y firmas. Se genera en el teléfono, sin conexión.
+- «Datos de la cabecera» (alumno, ciclo, grado, centro docente, profesor/a de seguimiento, centro de trabajo y tutor/a): se escriben una vez, se guardan solo en este navegador y entran en la copia .json. La app publicada no los lleva.
+- **Importar observación (.md)** en el Registro FCT. Desde la 1.5.2, el .md de cada observación lleva al final los datos exactos (sin la foto) y se recupera tal cual. Los .md de versiones anteriores se leen a partir del texto: respuestas, riesgos, medidas existentes, evaluación, medidas elegidas, plazo, comprobaciones y notas. Si el número ya está ocupado, entra con el siguiente libre. La foto nunca va en el .md.
+- Espacio PI: exportación por envío (19/12/2026, 20/01/2027, 15/02/2027 y 01/03/2027), según la fecha de la observación.
+- En la ficha semanal, cada observación va en su propia línea y las líneas de una entrada del diario se separan con punto y coma.
 
 ## Cambios de la versión 1.5.1
 

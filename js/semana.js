@@ -52,6 +52,41 @@
   const diaSemana = (f) => new Date(f + 'T12:00:00Z').getUTCDay();
   const etiquetaDia = (f) => DIAS[diaSemana(f)] + ' ' + f.slice(8, 10) + '/' + f.slice(5, 7);
   const numES = (n) => (Math.round(n * 100) / 100).toLocaleString('es-ES');
+  const CAB_ID = '_cabecera';
+  const CAB_CAMPOS = [['alumno', 'Alumno/alumna'], ['ciclo', 'Ciclo formativo'], ['grado', 'Grado'], ['centro', 'Centro docente'], ['profesor', 'Profesor/a responsable del seguimiento'], ['empresa', 'Centro de trabajo colaborador'], ['tutor', 'Tutor/a del centro de trabajo']];
+  const CAB_DEF = { ciclo: 'Prevención de Riesgos Profesionales', grado: 'Superior' };
+  async function leerCab() { const c = (await SDB.all()).find((r) => r.id === CAB_ID); let d = {}; try { d = c ? JSON.parse(c.texto) : {}; } catch (e) { d = {}; } return Object.assign({}, CAB_DEF, d); }
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function semanaTexto(a, b) {
+    const [ya, ma, da] = a.split('-').map(Number), [yb, mb, db] = b.split('-').map(Number);
+    if (ya === yb && ma === mb) return 'Semana del ' + da + ' al ' + db + ' de ' + MESES[mb - 1] + ' de ' + yb;
+    return 'Semana del ' + da + ' de ' + MESES[ma - 1] + (ya !== yb ? ' de ' + ya : '') + ' al ' + db + ' de ' + MESES[mb - 1] + ' de ' + yb;
+  }
+  async function word(W) {
+    const cab = await leerCab();
+    const lunes = W.ini, dias = rango(lunes, rango(lunes, W.fin)[4]);
+    const porFecha = Object.fromEntries(W.filas.map((r) => [r.fecha, r]));
+    const doc = window.DOCX.fichaSemanal({
+      hoja: Number(W.sid.slice(1)), semanaTexto: semanaTexto(W.desde, W.hasta), cab,
+      dias: dias.map((f) => { const r = porFecha[f]; return { nombre: DIAS[diaSemana(f)].toUpperCase() + ' ' + f.slice(8, 10) + '/' + f.slice(5, 7), act: r ? r.val.act : '', tiempo: r ? r.val.tiempo : '', obs: r ? r.val.obs : '' }; })
+    });
+    C.descargar('Ficha_' + W.sid + '_' + W.desde.slice(8, 10) + '-' + W.hasta.slice(8, 10) + MESES[Number(W.hasta.slice(5, 7)) - 1].slice(0, 3) + '.docx', doc, doc.type);
+    const finde = W.filas.filter((r) => [0, 6].includes(diaSemana(r.fecha)) && COLS.some(([k]) => r.val[k]));
+    const falta = CAB_CAMPOS.filter(([k]) => !cab[k]).length;
+    C.toast('Word descargado' + (finde.length ? '. Ojo: hay datos en fin de semana que no caben en la plantilla' : '') + (falta ? '. Faltan ' + falta + ' datos de la cabecera' : ''));
+  }
+  async function datos() {
+    C.setTitle('Datos de la ficha', true); C.navActivo('fct');
+    const cab = await leerCab();
+    C.view.innerHTML = '<form id="fcab" class="ficha"><p class="muted">Se escriben una vez y van en la cabecera y las firmas del Word. Solo se guardan en este navegador (y en tu copia .json); la app publicada no los lleva.</p>' +
+      CAB_CAMPOS.map(([k, t]) => '<label class="fld"><span>' + esc(t) + '</span><input name="' + k + '" value="' + esc(cab[k] || '') + '" maxlength="200"></label>').join('') +
+      '<div class="actions"><button class="btn" type="submit">Guardar</button><a class="btn ghost" href="#/semana">Volver</a></div></form>';
+    $('#fcab').addEventListener('submit', async (e) => {
+      e.preventDefault(); const fd = new FormData(e.target); const d = {};
+      CAB_CAMPOS.forEach(([k]) => { d[k] = String(fd.get(k) || '').trim().slice(0, 200); });
+      await SDB.put({ id: CAB_ID, texto: JSON.stringify(d), ts: Date.now() }); C.toast('Datos guardados'); history.back();
+    });
+  }
   const COLS = [['act', 'Actividad desarrollada / puesto formativo'], ['tiempo', 'Tiempo empleado'], ['obs', 'Observaciones']];
 
   function semanaActual() {
@@ -69,7 +104,7 @@
     const diario = await C.DB.all('diario');
     const obs = window.OBS ? await OBS.obsTodas() : [];
     const pis = window.OBS ? await OBS.piTodas() : [];
-    const celdas = Object.fromEntries((await SDB.all()).map((c) => [c.id, c]));
+    const celdas = Object.fromEntries((await SDB.all()).filter((c) => c.id !== CAB_ID).map((c) => [c.id, c]));
     const hoy = C.hoyISO();
     const dias = rango(ini, fin);
     const filas = [], avisos = [];
@@ -80,9 +115,9 @@
       if ((dow === 0 || dow === 6) && !ent.length && !ob.length) continue;
       const horas = ent.reduce((n, d) => n + (parseFloat(String(d.horas || '').replace(',', '.')) || 0), 0);
       const auto = {
-        act: ent.map((d) => { const cods = C.codigosDe(d); const t = String(d.actividad || '').trim().replace(/\s*\n+\s*/g, ' ').replace(/[.]+$/, '') || '[Sin texto en «Qué he hecho»]'; return fraseFin(t + (cods.length ? ' (' + cods.map(C.raTexto).join('; ') + ')' : '')); }).join(' '),
+        act: ent.map((d) => { const cods = C.codigosDe(d); const t = String(d.actividad || '').split('\n').map((l) => l.trim().replace(/[.;]+$/, '')).filter(Boolean).join('; ') || '[Sin texto en «Qué he hecho»]'; return fraseFin(t + (cods.length ? ' (' + cods.map(C.raTexto).join('; ') + ')' : '')); }).join(' '),
         tiempo: horas ? numES(horas) + ' h' : '',
-        obs: ob.map((o) => OBS.lineaFicha(o)).join(' ')
+        obs: ob.map((o) => OBS.lineaFicha(o)).join('\n')
       };
       const val = {}, retocada = {};
       COLS.forEach(([k]) => { const c = celdas[f + '|' + k]; retocada[k] = !!c; val[k] = c ? c.texto : auto[k]; });
@@ -149,7 +184,7 @@
     C.setTitle('Ficha semanal', true); C.navActivo('fct');
     const diario = await C.DB.all('diario');
     const act = semanaActual();
-    C.view.innerHTML = '<section class="intro"><p>Cada semana junta tus entradas del diario y tus observaciones con la forma de la ficha del centro, para copiarla en Word. No incluye fotos ni datos de la empresa.</p></section><div class="list">' +
+    C.view.innerHTML = '<section class="intro"><p>Cada semana junta tus entradas del diario y tus observaciones con la forma de la ficha del centro, para copiarla en Word. No incluye fotos ni datos de la empresa.</p><div class="actions"><a class="btn ghost" href="#/semana/datos">Datos de la cabecera del Word</a></div></section><div class="list">' +
       SEMANAS.map(([s, a, b]) => {
         const j = rango(a, b).filter((f) => JORNADAS.has(f));
         const h = diario.filter((d) => d.fecha >= a && d.fecha <= b).reduce((n, d) => n + (parseFloat(String(d.horas || '').replace(',', '.')) || 0), 0);
@@ -166,7 +201,7 @@
       '<section class="card"><h2>' + sid + ': del ' + C.fmtFecha(W.desde) + ' al ' + C.fmtFecha(W.hasta) + '</h2>' +
       '<p>Semana: <b>' + numES(W.horasSemana) + ' h</b> de ' + prevista + ' previstas (' + W.jornadas.length + ' jornadas de ' + HORAS_JORNADA + ' h) · Acumuladas: <b>' + numES(W.horasHasta) + ' de ' + C.FCT.horas + ' h</b></p>' +
       '<p class="muted small">El horario puede cambiar según las necesidades de la empresa: cuentan las horas que anotas en el diario.</p>' +
-      '<div class="actions"><button class="btn" id="s-copy">Copiar tabla</button><a class="btn ghost" href="#/semana/' + sid + '/retocar">Retocar textos</a><button class="btn ghost" id="s-md">Descargar .md</button></div></section>' +
+      '<div class="actions"><button class="btn" id="s-docx">Descargar Word (.docx)</button><button class="btn ghost" id="s-copy">Copiar tabla</button><a class="btn ghost" href="#/semana/' + sid + '/retocar">Retocar textos</a><button class="btn ghost" id="s-md">Descargar .md</button><a class="btn ghost" href="#/semana/datos">Datos de la cabecera</a></div></section>' +
       (W.avisos.length ? '<div class="callout c-avi"><span class="ctag">Revisa</span>' + W.avisos.map((a) => esc(a)).join('<br>') + '</div>' : '') +
       W.filas.map((r, n) => (!r.jornada && !COLS.some(([k]) => r.val[k])) ? '<p class="muted small pad">' + esc(r.etiqueta) + ': sin jornada FCT en el Anexo II.</p>' : '<section class="card dia-ficha"><h3>' + esc(r.etiqueta) + (r.jornada ? '' : ' <span class="badge b-no">sin jornada FCT</span>') + '</h3>' +
         COLS.map(([k, t]) => '<div class="celda"><div class="celda-h"><span class="item-k">' + esc(t) + (r.retocada[k] ? ' · retocado' : '') + '</span>' + (r.val[k] ? '<button class="btn small ghost" data-c="' + n + '|' + k + '">Copiar</button>' : '') + '</div>' +
@@ -178,6 +213,7 @@
         W.ideas.map((d) => '<div class="item"><span class="item-t">Idea del ' + C.fmtFecha(d.fecha) + '</span><span class="item-s">' + esc(d.ideasPI) + '</span></div>').join('') + '</section>' : '') +
       '<nav class="pager">' + (prev ? '<a class="btn ghost" href="#/semana/' + prev[0] + '">‹ ' + prev[0] + '</a>' : '<span></span>') + '<a class="btn ghost" href="#/semana">Todas</a>' + (next ? '<a class="btn ghost" href="#/semana/' + next[0] + '">' + next[0] + ' ›</a>' : '<span></span>') + '</nav>';
     $('#s-copy').addEventListener('click', () => copiar(tablaTexto(W), tablaHTML(W)));
+    $('#s-docx').addEventListener('click', () => word(W).catch((e) => C.toast('No se pudo crear el Word: ' + e.message)));
     $('#s-md').addEventListener('click', () => C.descargar('ficha_semanal_' + sid + '_' + C.sello() + '.md', semanaMD(W), 'text/markdown;charset=utf-8'));
     C.view.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.c.split('|'); copiar(W.filas[Number(n)].val[k]); }));
     C.view.querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', () => { sessionStorage.setItem('prl-prefill-diario', JSON.stringify({ fecha: a.dataset.f })); }));
@@ -209,8 +245,9 @@
     if (x == null) return null;
     if (typeof x !== 'object' || x.formato !== 1 || !Array.isArray(x.celdas)) throw new Error('La ficha semanal de la copia está dañada');
     return x.celdas.slice(0, 5000).map((c) => {
-      if (!c || typeof c.id !== 'string' || !/^\d{4}-\d{2}-\d{2}\|(act|tiempo|obs)$/.test(c.id)) throw new Error('Retoque de la ficha semanal no válido');
+      if (!c || typeof c.id !== 'string' || !(c.id === CAB_ID || /^\d{4}-\d{2}-\d{2}\|(act|tiempo|obs)$/.test(c.id))) throw new Error('Retoque de la ficha semanal no válido');
       if (typeof c.texto !== 'string') throw new Error('Retoque de la ficha semanal no válido');
+      if (c.id === CAB_ID) { let d; try { d = JSON.parse(c.texto); } catch (e) { throw new Error('Datos de la cabecera dañados'); } const o = {}; CAB_CAMPOS.forEach(([k]) => { o[k] = typeof d[k] === 'string' ? d[k].slice(0, 200) : ''; }); return { id: CAB_ID, texto: JSON.stringify(o), ts: Number(c.ts) || 0 }; }
       return { id: c.id, texto: c.texto.slice(0, 2000), ts: Number(c.ts) || 0 };
     });
   }
@@ -229,10 +266,11 @@
   async function ruta(b) {
     const p = String(b || '').split('/').filter(Boolean);
     if (!p.length) return lista();
+    if (p[0] === 'datos') return datos();
     if (p[0] === 'actual') { location.replace('#/semana/' + semanaActual()); return; }
     if (p[1] === 'retocar') return retocar(p[0]);
     return ver(p[0]);
   }
 
-  window.SEMANA = { init(ctx) { C = ctx; }, ruta, exportar, validar, importar, contar, borrarTodo, semanaActual, _construir: construir, _semanaMD: semanaMD };
+  window.SEMANA = { init(ctx) { C = ctx; }, ruta, exportar, validar, importar, contar, borrarTodo, semanaActual, _construir: construir, _semanaTexto: semanaTexto, _semanaMD: semanaMD };
 })();

@@ -472,7 +472,7 @@
     const opts = (arr, cur) => arr.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
     const q = Object.fromEntries(new URLSearchParams(sessionStorage.getItem('prl-obs-filtro') || ''));
     C.view.innerHTML = tabs('fct') +
-      '<div class="actions"><a class="btn" href="#/obs/nueva">+ Nueva observación</a><a class="btn ghost" href="#/copia">Exportar</a></div>' +
+      '<div class="actions"><a class="btn" href="#/obs/nueva">+ Nueva observación</a><button class="btn ghost" id="b-imd">Importar observación (.md)</button><a class="btn ghost" href="#/copia">Exportar</a></div><input type="file" id="i-md" accept=".md,text/markdown,text/plain" hidden>' +
       (borr && borr._para === 'nueva' ? '<div class="callout c-emp"><span class="ctag">Borrador</span>Tienes una observación sin guardar (' + esc(PASOS[borr.paso || 0]) + '). <a href="#/obs/nueva">Continuar</a> · <a href="#/obs" id="b-desc">Descartar</a></div>' : '') +
       '<div class="callout c-avi"><span class="ctag">Confidencialidad</span>Sin nombres de clientes, instalaciones, ubicaciones ni personas. Hasta tener autorización expresa del tutor de la empresa, solo fotos de prueba propias.</div>' +
       '<form class="filtros" id="flt"><select name="semana"><option value="">Todas las semanas</option>' + opts(SEMANAS.map((s) => [s[0], s[0]]), q.semana) + '</select>' +
@@ -490,6 +490,12 @@
       const nf = $('#b-nofil'); if (nf) nf.addEventListener('click', () => { sessionStorage.removeItem('prl-obs-filtro'); lista(); });
     };
     $('#flt').addEventListener('input', pintar); $('#flt').addEventListener('submit', (e) => e.preventDefault());
+    $('#b-imd').addEventListener('click', () => $('#i-md').click());
+    $('#i-md').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { const o = await importarMD(f); if (o) { C.toast('Observación ' + o.id + ' recuperada'); location.hash = '#/obs/' + o.id; } }
+      catch (err) { C.toast('No se pudo importar: ' + err.message + '. No se ha cambiado nada.'); }
+    });
     const bd = $('#b-desc'); if (bd) bd.addEventListener('click', (e) => { e.preventDefault(); if (confirm('¿Descartar el borrador?')) { sessionStorage.removeItem(BORRADOR); W = null; lista(); } });
     pintar();
   }
@@ -512,7 +518,7 @@
       (med.length ? '<h3>Pasar medidas al registro de medidas correctoras</h3>' + med.map((m) => '<div class="row-add"><span>' + esc(m.texto) + '</span>' + (m.registrada ? '<span class="badge b-ok">en el registro</span>' : '<button class="btn small ghost" data-med="' + esc((o.medidas || []).indexOf(m)) + '">Pasar</button>') + '</div>').join('') : '') + '</section>' +
       '<section class="card"><h2>Historial</h2><p class="muted small">Versión actual: ' + (o.ver || 1) + ' · guardada el ' + new Date(o.ts).toLocaleString('es-ES') + '</p>' + (vers ? '<a class="btn ghost small" href="#/obs/' + esc(o.id) + '/versiones">Ver ' + vers + ' versión' + (vers === 1 ? '' : 'es') + ' anterior' + (vers === 1 ? '' : 'es') + '</a>' : '') +
       '<div class="actions"><button class="btn ghost danger" id="b-del">Borrar observación</button></div></section>';
-    $('#b-md').addEventListener('click', () => C.descargar(o.id + '_' + o.fecha + '.md', fichaMD(o), 'text/markdown;charset=utf-8'));
+    $('#b-md').addEventListener('click', () => C.descargar(o.id + '_' + o.fecha + '.md', mdExport(o), 'text/markdown;charset=utf-8'));
     $('#b-dia').addEventListener('click', () => irAlDiario(o));
     $('#b-pi').addEventListener('click', async () => { const pid = await crearPI(o); C.toast('Copia ' + pid + ' creada en el espacio PI. Revísala.'); location.hash = '#/obs/pi/' + pid; });
     $('#b-fs').addEventListener('click', async () => { o.enFicha = o.enFicha === false; await ODB.put('obs', o); C.toast(o.enFicha ? 'Sale en la ficha semanal' : 'Ya no sale en la ficha semanal'); detalle(id); });
@@ -559,25 +565,30 @@
     const sinCopia = (await ODB.all('obs')).filter((o) => !conCopia.has(o.id)).sort((a, b) => a.id.localeCompare(b.id));
     C.view.innerHTML = tabs('pi') +
       '<section class="intro"><p>Copias anonimizadas de tus observaciones para trabajarlas en el Proyecto Integrado. Cambiar una copia no cambia la observación original. La app no escribe nada en el PI: exportas el texto y decides tú qué usar.</p></section>' +
-      (filas.length ? '<div class="actions"><button class="btn ghost" id="b-pimd">Exportar espacio PI (.md)</button></div>' : '<div class="callout c-emp"><span class="ctag">Vacío</span>Aún no hay copias en el espacio PI, así que no hay nada que exportar. Crea una copia desde una observación (abajo) y después exporta. Para exportar la ficha completa de una observación, ábrela y pulsa «Exportar .md».</div>') +
+      (filas.length ? '<div class="actions"><select id="pi-env">' + ENVIOS.map((e, i) => '<option value="' + i + '">' + esc(e[0]) + '</option>').join('') + '</select><button class="btn ghost" id="b-pimd">Exportar espacio PI (.md)</button></div>' : '<div class="callout c-emp"><span class="ctag">Vacío</span>Aún no hay copias en el espacio PI, así que no hay nada que exportar. Crea una copia desde una observación (abajo) y después exporta. Para exportar la ficha completa de una observación, ábrela y pulsa «Exportar .md».</div>') +
       '<div class="list">' + (filas.length ? filas.map((r) => '<a class="item" href="#/obs/pi/' + esc(r.id) + '"><span class="item-t">' + esc(r.id) + ' · ' + esc(r.titulo) + '</span><span class="item-k">' + esc(r.apartado || 'Apartado sin asignar') + '</span><span class="item-s">' + esc(r.estado) + ' · ' + esc(r.marca) + '</span></a>').join('') : '<p class="muted pad">Todavía no hay copias.</p>') + '</div>' +
       (sinCopia.length ? '<section class="card"><h2>Observaciones sin copia PI</h2><p class="muted small">La copia es anonimizada (sin fecha, lugar ni foto) y queda «En revisión». Crearla es tu decisión: nada pasa al PI solo.</p>' +
         sinCopia.map((o) => '<div class="row-add"><span>' + esc(o.id) + ' · ' + esc(C.fmtFecha(o.fecha)) + ' · ' + esc((ESCENA()[o.escena] || { titulo: '' }).titulo) + '</span><button class="btn small ghost" data-copia="' + esc(o.id) + '">Crear copia PI</button></div>').join('') + '</section>' : '');
-    const bmd = $('#b-pimd'); if (bmd) bmd.addEventListener('click', () => exportarPI());
+    const bmd = $('#b-pimd'); if (bmd) bmd.addEventListener('click', () => exportarPI(Number($('#pi-env').value) || 0));
     C.view.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => {
       const o = await ODB.get('obs', b.dataset.copia); if (!o) return;
       const pid = await crearPI(o); C.toast('Copia ' + pid + ' creada. Revísala antes de exportar.'); location.hash = '#/obs/pi/' + pid;
     }));
   }
-  async function exportarPI() {
-    const filas = (await ODB.all('pi')).sort((a, b) => a.id.localeCompare(b.id));
-    let md = '# Espacio PI: observaciones anonimizadas\n\nExportado el ' + C.fmtFecha(C.hoyISO()) + '. Texto de trabajo: revisar antes de usarlo en el Proyecto Integrado.\n\n';
+  /* Envíos del PI (correo de la tutora del centro): cada copia va al envío según la fecha de su observación. */
+  const ENVIOS = [['Todas las copias', '', ''], ['1.er envío (19/12/2026)', '', '2026-12-19'], ['2.º envío (20/01/2027)', '2026-12-20', '2027-01-20'], ['3.er envío (15/02/2027)', '2027-01-21', '2027-02-15'], ['4.º envío (01/03/2027)', '2027-02-16', '2027-03-01']];
+  async function exportarPI(envio) {
+    const e = ENVIOS[envio || 0];
+    const fechas = Object.fromEntries((await ODB.all('obs')).map((o) => [o.id, o.fecha]));
+    const filas = (await ODB.all('pi')).filter((r) => { if (!envio) return true; const f = fechas[r.origen]; return !!f && (!e[1] || f >= e[1]) && f <= e[2]; }).sort((a, b) => a.id.localeCompare(b.id));
+    if (!filas.length) { C.toast('No hay copias PI de observaciones de ese periodo'); return; }
+    let md = '# Espacio PI: observaciones anonimizadas' + (envio ? ' · ' + e[0] : '') + '\n\nExportado el ' + C.fmtFecha(C.hoyISO()) + '. Texto de trabajo: revisar antes de usarlo en el Proyecto Integrado.' + (envio ? ' Incluye las copias de observaciones ' + (e[1] ? 'del ' + C.fmtFecha(e[1]) + ' ' : 'hasta el ') + (e[1] ? 'al ' : '') + C.fmtFecha(e[2]) + '.' : '') + '\n\n';
     const grupos = {}; filas.forEach((r) => { (grupos[r.apartado || 'Sin apartado asignado'] = grupos[r.apartado || 'Sin apartado asignado'] || []).push(r); });
     Object.entries(grupos).forEach(([ap, rs]) => {
       md += '## ' + ap + '\n\n';
       rs.forEach((r) => { md += '### ' + r.id + ' · ' + r.titulo + '\n\n- Marca de trazabilidad: «' + r.marca + '»\n- Estado: ' + r.estado + '\n' + (r.relacion && r.relacion.length ? '- Relación: ' + r.relacion.join(', ') + '\n' : '') + '\n' + String(r.texto || '').replace(/^## /gm, '#### ') + '\n\n'; });
     });
-    C.descargar('espacio_PI_' + C.sello() + '.md', md, 'text/markdown;charset=utf-8');
+    C.descargar('espacio_PI_' + (envio ? 'envio' + envio + '_' : '') + C.sello() + '.md', md, 'text/markdown;charset=utf-8');
   }
   async function editarPI(id) {
     const r = await ODB.get('pi', id); if (!r) return C.V.noexiste();
@@ -691,6 +702,115 @@
   }
   async function borrarTodo() { for (const s of Object.keys(STORES)) await ODB.clear(s); sessionStorage.removeItem(BORRADOR); W = null; resetFoto(); }
 
+  /* ---------- Exportar e importar una observación en .md (desde 1.5.2) ----------
+     El .md lleva al final un comentario oculto con los datos exactos de la ficha (sin la foto),
+     para poder recuperarla. Los .md exportados antes de la 1.5.2 se leen a partir del texto. */
+  const MARCA_MD = 'prl-pocket-obs v1';
+  function b64(s) { const u = new TextEncoder().encode(s); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); }
+  function deb64(s) { const t = atob(s); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new TextDecoder().decode(u); }
+  function mdExport(o) {
+    const datos = Object.assign({}, o); delete datos.conFoto;
+    return fichaMD(o) + '\n<!-- ' + MARCA_MD + ' ' + b64(JSON.stringify(datos)) + ' -->\n';
+  }
+  const isoDe = (dmy) => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(dmy || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  function seccion(md, titulo) {
+    const i = md.search(new RegExp('^## ' + titulo, 'm')); if (i < 0) return '';
+    const resto = md.slice(i).split('\n').slice(1).join('\n');
+    const j = resto.search(/^(## |> )/m);
+    return (j < 0 ? resto : resto.slice(0, j)).trim();
+  }
+  const filasTabla = (txt) => txt.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-+/.test(l)).map((l) => l.replace(/^\|\s*|\s*\|\s*$/g, '').split(/\s*\|\s*/));
+  /* Lee el texto de un .md antiguo (sin datos ocultos). Recupera lo que el texto permite. */
+  function leerTextoMD(md) {
+    const o = nuevaObs(); delete o.paso;
+    const cab = /^# Observación (FF-\d+)/m.exec(md); if (!cab) throw new Error('el archivo no es una ficha de observación de PRL Pocket');
+    o.id = cab[1];
+    const campos = {}; filasTabla(md.split(/^## /m)[0]).forEach((f) => { if (f.length >= 2) campos[f[0]] = f[1]; });
+    o.fecha = isoDe(campos.Fecha) || C.hoyISO();
+    o.actividad = campos.Actividad && campos.Actividad !== '—' ? campos.Actividad : '';
+    const cod = /(\d[a-z])\s*$/.exec(campos['Actividad del Anexo I'] || ''); o.act = cod && C.ACTS[cod[1]] ? cod[1] : '';
+    const esc0 = D().escenas.find((e) => norm(e.titulo) === norm(campos.Escena)); o.escena = esc0 ? esc0.id : 'otra';
+    o.autorizacion = /autorizada/.test(campos['Autorización de la foto'] || '') ? 'autorizada' : 'pendiente';
+    o.enFicha = !/^no$/i.test(campos['En la ficha semanal'] || 'sí');
+    const fo = campos.Foto || ''; o.archivo = /^sin foto/.test(fo) ? '' : fo.replace(/\s*\(.*$/, '');
+    // 1. Lo que se ve
+    const s1 = seccion(md, '1\\. Lo que se ve');
+    const per = /\*\*Personas y tareas:\*\*\s*(.*)/.exec(s1), cond = /\*\*Condiciones observables:\*\*\s*(.*)/.exec(s1);
+    const ve = s1.split(/\n\*\*(Personas y tareas|Condiciones observables):/)[0].trim();
+    o.vista = { ve: ve === 'Sin descripción.' ? '' : ve, personas: per ? per[1].trim() : '', cond: cond ? cond[1].trim() : '' };
+    // 2. Peligros y respuestas
+    const base = esc0 ? esc0.peligros : [];
+    o.peligros = base.map((b) => ({ id: b.id, p: b.p, q: b.q, r: '', forma: b.forma, cons: b.cons, exp: [] }));
+    const s2 = seccion(md, '2\\. Peligros observados');
+    const RESP = { 'si, se ve': 'si', 'no': 'no', 'no se puede saber con la foto': 'nose' };
+    const resp = filasTabla(s2.split('**Respuestas a todas las preguntas del asistente**')[1] || '').slice(1);
+    if (resp.length) {
+      resp.forEach(([q, r]) => {
+        const extra = / \(añadido por mí\)$/.test(q); const qq = q.replace(/ \(añadido por mí\)$/, '');
+        const p = o.peligros.find((x) => norm(x.q) === norm(qq) || norm(x.p) === norm(qq));
+        const rr = RESP[norm(r)] || '';
+        if (p && !extra) p.r = rr; else o.peligros.push({ id: 'x' + Date.now() + o.peligros.length, p: qq, q: qq, r: rr, forma: 'Otro', cons: '', exp: [], extra: true });
+      });
+    } else {
+      (s2.match(/^- .+$/gm) || []).forEach((l) => { const t = l.slice(2).trim(); const p = o.peligros.find((x) => norm(x.p) === norm(t)); if (p) p.r = 'si'; else o.peligros.push({ id: 'x' + Date.now() + o.peligros.length, p: t, q: t, r: 'si', forma: 'Otro', cons: '', exp: [], extra: true }); });
+      (seccion(md, '8\\. Comprobar en persona').match(/^- No se puede saber con la foto: .+$/gm) || []).forEach((l) => { const t = l.replace(/^- No se puede saber con la foto: /, ''); const p = o.peligros.find((x) => norm(x.p) === norm(t)); if (p && !p.r) p.r = 'nose'; });
+    }
+    // 3. Riesgos
+    filasTabla(seccion(md, '3\\. Posibles riesgos')).slice(1).forEach(([p, forma, cons, exp]) => {
+      const x = o.peligros.find((y) => norm(y.p) === norm(p)); if (!x) return;
+      x.forma = forma || x.forma; x.cons = cons || ''; x.exp = exp && exp !== 'Por determinar' ? exp.split(/,\s*/) : [];
+    });
+    // 4. Medidas existentes
+    const s4 = seccion(md, '4\\. Medidas existentes');
+    [['col', 'Protección colectiva'], ['senal', 'Señalización'], ['org', 'Medidas organizativas'], ['epi', 'EPI']].forEach(([k, l]) => {
+      const m = new RegExp('^- \\*\\*' + l + ':\\*\\* (.*)$', 'm').exec(s4); o.existentes[k] = m && m[1] !== 'no se observa o no se puede saber' ? m[1].trim() : '';
+    });
+    // 5. Evaluación
+    const s5 = seccion(md, '5\\. Evaluación');
+    const g = /\*\*Gravedad potencial:\*\* (.*)$/m.exec(s5), pr = /\*\*Probabilidad:\*\* (.*)$/m.exec(s5);
+    const gk = g && D().gravedad.find((x) => x[1] === g[1].trim()); o.eval.g = gk ? gk[0] : '';
+    if (pr) { const pk = D().probabilidad.find((x) => pr[1].startsWith(x[1])); o.eval.pr = pk ? pk[0] : 'ND'; const mot = pk ? pr[1].slice(pk[1].length).trim() : ''; o.eval.motivo = mot.replace(/^\(|\)$/g, ''); }
+    // 6. Medidas propuestas
+    const s6 = seccion(md, '6\\. Medidas preventivas'); let nivel = '';
+    const NV = Object.fromEntries(D().medidasNiveles.map(([k, t]) => [t, k]));
+    s6.split('\n').forEach((l) => {
+      const h = /^\*\*(.+)\*\*$/.exec(l.trim()); if (h && NV[h[1]]) { nivel = NV[h[1]]; return; }
+      const it = /^- (.+?)(?: \(([^()]*)\))?$/.exec(l.trim()); if (!it || !nivel) return;
+      const texto = it[1], pp = it[2] || '';
+      const pel = o.peligros.find((x) => norm(x.p) === norm(pp));
+      const b = pel && base.find((x) => x.id === pel.id);
+      const sug = !!(b && b.m && (b.m[nivel] || []).includes(texto));
+      o.medidas.push({ pid: pel ? pel.id : '', p: pel ? pel.p : pp, nivel, texto, sel: true, sug });
+    });
+    const pl = /Plazo propuesto: (\d{2}\/\d{2}\/\d{4})/.exec(s6); o.plazo = pl ? isoDe(pl[1]) : '';
+    // 8. Comprobar (solo las líneas que no salen solas) y notas
+    const auto = comprobarDe(Object.assign({}, o, { comprobar: '' }));
+    o.comprobar = (seccion(md, '8\\. Comprobar en persona').match(/^- .+$/gm) || []).map((l) => l.slice(2).trim()).filter((l) => !auto.includes(l)).join('\n');
+    o.notas = seccion(md, 'Notas');
+    o.ver = Number((/\(versión (\d+)\)/.exec(md) || [])[1]) || 1; o.ts = Date.now();
+    return o;
+  }
+  function leerMD(md) {
+    const m = new RegExp('<!-- ' + MARCA_MD + ' ([A-Za-z0-9+/=]+) -->').exec(md);
+    if (m) { let d; try { d = JSON.parse(deb64(m[1])); } catch (e) { throw new Error('los datos ocultos del archivo están dañados'); } return { o: limpiarObs(d), exacta: true }; }
+    return { o: limpiarObs(leerTextoMD(md)), exacta: false };
+  }
+  async function importarMD(file) {
+    if (file.size > 2 * 1024 * 1024) throw new Error('el archivo es demasiado grande');
+    const { o, exacta } = leerMD(await file.text());
+    o.semana = semanaDe(o.fecha); o.conFoto = false;
+    const ya = await ODB.get('obs', o.id);
+    if (ya && ya.ts === o.ts && JSON.stringify(limpiarObs(ya)) === JSON.stringify(o)) throw new Error(o.id + ' ya está en la app y es igual');
+    const idOrig = o.id;
+    if (ya) { o.id = await siguienteId('obs', 'FF-'); if (o.archivo) o.archivo = o.archivo.replace(/^FF-\d+/, o.id); }
+    const msg = (exacta ? 'Se recuperará ' : 'Archivo anterior a la 1.5.2: se recuperará lo que dice el texto de ') + idOrig + (ya ? ' como ' + o.id + ' (el número ' + idOrig + ' ya está ocupado)' : '') + ', del ' + C.fmtFecha(o.fecha) + '. La foto no va en el .md. ¿Continuar?';
+    if (!confirm(msg)) return null;
+    o.ts = o.ts || Date.now();
+    await ODB.put('obs', o);
+    return o;
+  }
+
   /* ---------- Rutas: #/obs, #/obs/nueva, #/obs/FF-001[/editar|/imprimir|/versiones|/v/n], #/obs/pi[/PI-001] ---------- */
   async function ruta(b) {
     const p = String(b || '').split('/').filter(Boolean);
@@ -709,5 +829,5 @@
   }
 
   window.OBS = { init(ctx) { C = ctx; }, salir() { if (W) { resetFoto(); W = null; } }, ruta, exportar, validar, importar, contar, borrarTodo, csvFCT, exportarPI, _fichaMD: fichaMD,
-    obsTodas: () => ODB.all('obs'), piTodas: () => ODB.all('pi'), lineaFicha, SEMANAS };
+    obsTodas: () => ODB.all('obs'), _leerMD: leerMD, _mdExport: mdExport, piTodas: () => ODB.all('pi'), lineaFicha, SEMANAS };
 })();
