@@ -181,7 +181,9 @@
   const blobFoto = () => new Promise((res) => F.cv.toBlob(res, 'image/jpeg', 0.85));
 
   function editorHTML() {
-    if (!F.cv) return '<div class="stack"><button type="button" class="btn" id="ph-pick">Hacer foto o elegir de la galería</button></div><input type="file" id="ph-file" accept="image/*" hidden>' +
+    // Dos entradas separadas: en Android 14 o posterior, Chrome abre solo la galería si el campo no lleva «capture».
+    if (!F.cv) return '<div class="stack"><button type="button" class="btn" id="ph-cam">Hacer foto con la cámara</button><button type="button" class="btn ghost" id="ph-pick">Elegir de la galería</button></div>' +
+      '<input type="file" id="ph-cam-in" accept="image/*" capture="environment" hidden><input type="file" id="ph-file" accept="image/*" hidden>' +
       '<p class="muted small">La foto se queda en el teléfono. La original no se guarda nunca: la app trabaja con una copia reducida y sin datos ocultos (EXIF, GPS).</p>';
     const b = (m, t) => '<button type="button" class="btn small ' + (F.modo === m ? '' : 'ghost') + '" data-modo="' + m + '">' + t + '</button>';
     return '<div class="ph-tools">' + b('ver', 'Mover') + b('difuminar', 'Difuminar') + b('tapar', 'Tapar') + b('recorte', 'Recortar') +
@@ -208,12 +210,14 @@
     function enlazar() {
       const pick = $('#ph-pick');
       if (pick) {
-        const inp = $('#ph-file');
-        pick.addEventListener('click', () => inp.click());
-        inp.addEventListener('change', async () => {
-          const f = inp.files[0]; inp.value = '';
-          if (!f) return;
-          try { F.cv = await cargarImagen(f); F.hist = []; F.revisada = ''; F.guardar = 'ficha'; F.cambiada = true; pintar(); } catch (e) { C.toast('No se pudo abrir la imagen'); }
+        [['#ph-cam', '#ph-cam-in'], ['#ph-pick', '#ph-file']].forEach(([btn, sel]) => {
+          const inp = $(sel);
+          $(btn).addEventListener('click', () => inp.click());
+          inp.addEventListener('change', async () => {
+            const f = inp.files[0]; inp.value = '';
+            if (!f) return;
+            try { F.cv = await cargarImagen(f); F.hist = []; F.revisada = ''; F.guardar = 'ficha'; F.cambiada = true; pintar(); } catch (e) { C.toast('No se pudo abrir la imagen'); }
+          });
         });
         return;
       }
