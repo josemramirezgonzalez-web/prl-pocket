@@ -1,4 +1,17 @@
-# PRL Pocket · versión 1.4.1 (06/12/2026)
+# PRL Pocket · versión 1.5.0 (06/12/2026)
+
+## Cambios de la versión 1.5.0
+
+- Nueva **Ficha semanal** (Mi FCT, Diario, Inicio y Más): para cada semana del Anexo II (S01 a S12), una tabla con las columnas de la ficha del centro: día, actividad desarrollada, tiempo empleado y observaciones.
+- La actividad y las horas salen de las entradas del diario de cada día, con su código del Anexo I. Las observaciones salen de las observaciones de ese día, en una línea («Observación FF-001 (trabajos en altura): 2 peligros revisados, medidas propuestas.»). Nunca llevan la foto, el nombre del archivo ni datos de la empresa.
+- Botones para copiar cada casilla o la tabla entera y pegarla en el Word de la plantilla, y para descargar la semana en .md.
+- «Retocar textos»: cambia lo que irá a la ficha sin tocar el diario ni las observaciones. Se puede volver al texto automático.
+- Avisos: jornada sin entrada en el diario, entrada sin horas, entrada en un día sin jornada y observación sin entrada del diario ese día. Horas de la semana, previstas y acumuladas sobre 260.
+- Bloque «Para el PI» en cada semana: copias del espacio PI de las observaciones de esa semana e «Ideas para el PI» del diario. No va en la ficha.
+- Al guardar una observación: «Añadir a la ficha semanal» (marcada), «Crear también la entrada del diario» y «Crear copia para el espacio PI» (desmarcadas). Desde la observación se puede quitar o volver a añadir a la ficha.
+- Los retoques van en una base de datos aparte (`prl-pocket-semana`) y entran en la copia .json. Se puede volver a la 1.4.1 sin perder nada: simplemente no muestra la ficha semanal.
+- La ficha de una observación en .md incluye ahora la respuesta a cada pregunta del asistente (sí, no o no se puede saber) y si sale en la ficha semanal.
+- Sin conexiones externas, sin API y sin IA.
 
 ## Cambios de la versión 1.4.1
 

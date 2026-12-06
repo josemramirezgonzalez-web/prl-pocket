@@ -233,3 +233,10 @@ fieldset.q .seg { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 }
 fieldset.fld .chk input[type=radio], fieldset.fld .chk input[type=checkbox], .card .chk input[type=checkbox] { width: 22px; height: 22px; min-height: 0; flex: none; padding: 0; margin: 0; }
 fieldset.fld .chk input[type=radio], fieldset.fld .chk input[type=checkbox] { appearance: auto; border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* Ficha semanal (1.5.0) */
+.dia-ficha h3 { margin: 0 0 6px; }
+.celda { border-top: 1px solid var(--line); padding: 6px 0; }
+.celda-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.celda p { margin: 4px 0 0; white-space: pre-wrap; }
+.copia-oculta { position: fixed; left: -9999px; top: 0; opacity: 0; }

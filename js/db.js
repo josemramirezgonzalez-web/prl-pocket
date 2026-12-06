@@ -53,6 +53,8 @@
       for (const st of this.STORES) out.datos[st] = await this.all(st);
       // Observaciones (base de datos aparte, desde 1.4.0). Las fotos no van en la copia.
       if (window.OBS) out.observaciones = await window.OBS.exportar();
+      // Retoques de la ficha semanal (base aparte, desde 1.5.0).
+      if (window.SEMANA) out.fichaSemanal = await window.SEMANA.exportar();
       return out;
     },
     /* Comprueba el archivo completo ANTES de tocar nada. Devuelve los datos limpios o lanza un error. */

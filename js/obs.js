@@ -115,7 +115,7 @@
         '| Fecha | ' + C.fmtFecha(o.fecha) + ' |\n| Semana | ' + (o.semana || 'fuera del calendario') + ' |\n' +
         '| Actividad | ' + celda(o.actividad || '—') + ' |\n| Actividad del Anexo I | ' + (o.act && C.ACTS[o.act] ? celda(C.raTexto(o.act)) : '—') + ' |\n' +
         '| Escena | ' + celda(E ? E.titulo : '—') + ' |\n| Foto | ' + (o.archivo ? celda(o.archivo) + (o.conFoto ? ' (anonimizada, guardada en el teléfono)' : ' (no guardada en la app)') : 'sin foto') + ' |\n' +
-        '| Autorización de la foto | ' + (AUT[o.autorizacion] || 'pendiente') + ' |\n\n';
+        '| Autorización de la foto | ' + (AUT[o.autorizacion] || 'pendiente') + ' |\n| En la ficha semanal | ' + (o.enFicha === false ? 'no' : 'sí') + ' |\n\n';
     } else {
       md += '| Campo | Valor |\n|---|---|\n| Instalación | Instalación industrial genérica |\n| Escena | ' + celda(E ? E.titulo : '—') + ' |\n| Origen | Observación de prácticas (fecha y lugar omitidos) |\n\n';
     }
@@ -124,6 +124,11 @@
       (o.vista && o.vista.cond ? '**Condiciones observables:** ' + o.vista.cond.trim() + '\n\n' : '');
     const si = (o.peligros || []).filter((p) => p.r === 'si');
     md += '## 2. Peligros observados\n\n' + (si.length ? si.map((p) => '- ' + p.p).join('\n') : 'Ninguno marcado.') + '\n\n';
+    if (!pi && (o.peligros || []).length) {
+      const RESP = { si: 'Sí, se ve', no: 'No', nose: 'No se puede saber con la foto' };
+      md += '**Respuestas a todas las preguntas del asistente**\n\n| Pregunta | Respuesta |\n|---|---|\n' +
+        o.peligros.map((p) => '| ' + celda(p.q || p.p) + (p.extra ? ' (añadido por mí)' : '') + ' | ' + (RESP[p.r] || 'sin responder') + ' |').join('\n') + '\n\n';
+    }
     md += '## 3. Posibles riesgos y consecuencias\n\n' + (si.length ? '| Peligro | Posible riesgo | Posible consecuencia | Personas que podrían estar expuestas |\n|---|---|---|---|\n' +
       si.map((p) => '| ' + celda(p.p) + ' | ' + celda(p.forma) + ' | ' + celda(p.cons) + ' | ' + celda((p.exp || []).join(', ') || 'Por determinar') + ' |').join('\n') : 'Sin riesgos señalados.') + '\n\n';
     const ex = o.existentes || {};
@@ -263,7 +268,7 @@
   function nuevaObs() {
     return { id: '', ver: 0, fecha: C.hoyISO(), semana: '', actividad: '', act: '', autorizacion: 'pendiente', archivo: '', conFoto: false, escena: '',
       vista: { ve: '', personas: '', cond: '' }, peligros: [], existentes: { col: '', senal: '', org: '', epi: '' }, eval: { g: '', pr: 'ND', motivo: '' },
-      medidas: [], plazo: '', comprobar: '', notas: '', paso: 0 };
+      medidas: [], plazo: '', comprobar: '', notas: '', enFicha: true, paso: 0 };
   }
   function guardarBorrador() { try { sessionStorage.setItem(BORRADOR, JSON.stringify(W)); } catch (e) { /* sin espacio */ } }
 
@@ -298,7 +303,7 @@
       case 4: W.existentes = { col: v('col'), senal: v('senal'), org: v('org'), epi: v('epi') }; break;
       case 5: W.eval = { g: v('g'), pr: v('pr') || 'ND', motivo: v('motivo') }; break;
       case 6: W.medidas.forEach((m, i) => { m.sel = fd.get('m' + i) === 'on'; if (!m.sug) m.texto = v('mt' + i); }); W.plazo = v('plazo'); break;
-      case 7: W.comprobar = v('comprobar'); W.notas = v('notas'); break;
+      case 7: W.comprobar = v('comprobar'); W.notas = v('notas'); W.enFicha = fd.get('enFicha') === 'on'; W._dia = fd.get('_dia') === 'on'; W._pi = fd.get('_pi') === 'on'; break;
     }
     guardarBorrador();
   }
@@ -366,6 +371,10 @@
       case 7: return '<p class="muted">Revisa la ficha. Puedes volver a cualquier paso antes de guardar.</p>' +
         area('comprobar', 'Otras cosas que habría que comprobar en persona (una por línea)', W.comprobar, 3) +
         area('notas', 'Notas (sin nombres de clientes, instalaciones ni personas)', W.notas, 2) +
+        '<fieldset class="fld"><legend>Después de guardar</legend>' +
+        '<label class="chk"><input type="checkbox" name="enFicha"' + (W.enFicha !== false ? ' checked' : '') + '> Añadir a la ficha semanal (sale en «Observaciones» de ese día, sin foto)</label>' +
+        '<label class="chk"><input type="checkbox" name="_dia"' + (W._dia ? ' checked' : '') + '> Crear también la entrada del diario de ese día (la revisas antes de guardarla)</label>' +
+        '<label class="chk"><input type="checkbox" name="_pi"' + (W._pi ? ' checked' : '') + '> Crear copia para el espacio PI (anonimizada, sin foto, queda «En revisión»)</label></fieldset>' +
         '<article class="ficha md" id="prev">' + window.MD.render(fichaMD(Object.assign({}, W, { id: W.id || 'FF-nueva', ver: W.id ? W.ver + 1 : 1, semana: semanaDe(W.fecha), archivo: F.cv ? (W.archivo || 'pendiente de asignar') : '', conFoto: !!F.cv && F.guardar === 'foto' }))) + '</article>';
     }
     return '';
@@ -417,7 +426,8 @@
     });
   }
   async function guardarObs() {
-    const o = JSON.parse(JSON.stringify(W)); delete o.paso; delete o._para;
+    const o = JSON.parse(JSON.stringify(W)); const hacerDia = !!o._dia, hacerPI = !!o._pi; delete o.paso; delete o._para; delete o._dia; delete o._pi;
+    o.enFicha = o.enFicha !== false;
     const nueva = !o.id;
     if (nueva) o.id = await siguienteId('obs', 'FF-');
     o.semana = semanaDe(o.fecha);
@@ -428,8 +438,28 @@
     if (!conFoto) await ODB.del('fotos', o.id);
     await guardarVersion('obs', o);
     sessionStorage.removeItem(BORRADOR); resetFoto(); W = null;
-    C.toast('Observación ' + o.id + ' guardada');
-    location.hash = '#/obs/' + o.id;
+    let msg = 'Observación ' + o.id + ' guardada';
+    if (hacerPI) { const pid = await crearPI(o); msg += ' · copia ' + pid + ' en el espacio PI'; }
+    C.toast(msg);
+    if (hacerDia) irAlDiario(o); else location.hash = '#/obs/' + o.id;
+  }
+  async function crearPI(o) {
+    const pid = await siguienteId('pi', 'PI-');
+    const r = { id: pid, origen: o.id, titulo: (ESCENA()[o.escena] || { titulo: 'Observación' }).titulo, apartado: '', relacion: [], estado: 'En revisión', marca: 'Actividades del alumno', texto: fichaMD(o, true), creado: Date.now() };
+    await guardarVersion('pi', r);
+    return pid;
+  }
+  function irAlDiario(o) {
+    const si = o.peligros.filter((p) => p.r === 'si').map((p) => p.p);
+    sessionStorage.setItem('prl-prefill-diario', JSON.stringify({ fecha: o.fecha, act: o.act, aspectos: 'Observación ' + o.id + ' (' + (ESCENA()[o.escena] || { titulo: '' }).titulo.toLowerCase() + '): ' + (si.length ? si.join('; ') : 'sin peligros visibles marcados') + '.', evidencia: 'Ficha de observación ' + o.id }));
+    location.hash = '#/diario/nuevo' + (o.act && C.ACTS[o.act] ? '/' + o.act : '');
+  }
+  /* Línea para la columna «Observaciones» de la ficha semanal: nunca lleva foto, archivo ni datos de la empresa. */
+  function lineaFicha(o) {
+    const n = (o.peligros || []).filter((p) => p.r === 'si').length;
+    const med = (o.medidas || []).some((m) => m.sel && String(m.texto || '').trim());
+    const esc0 = ESCENA()[o.escena];
+    return 'Observación ' + o.id + (esc0 ? ' (' + esc0.titulo.toLowerCase() + ')' : '') + ': ' + (n ? n + ' peligro' + (n === 1 ? '' : 's') + ' revisado' + (n === 1 ? '' : 's') : 'sin peligros visibles marcados') + (med ? ', medidas propuestas' : '') + '.';
   }
 
   /* ---------- Vistas ---------- */
@@ -475,21 +505,16 @@
       '<article class="ficha md">' + window.MD.render(fichaMD(o)) + '</article>' +
       '<section class="card"><h2>Usar en el seguimiento</h2><div class="stack">' +
       '<button class="btn ghost" id="b-dia">Crear la entrada del diario de ese día</button>' +
-      '<button class="btn ghost" id="b-pi">Pasar una copia anonimizada al espacio PI</button></div>' +
+      '<button class="btn ghost" id="b-pi">Pasar una copia anonimizada al espacio PI</button>' +
+      '<button class="btn ghost" id="b-fs">' + (o.enFicha === false ? 'Añadir a la ficha semanal' : 'Quitar de la ficha semanal') + '</button>' +
+      (o.semana ? '<a class="btn ghost" href="#/semana/' + esc(o.semana) + '">Ver la ficha semanal ' + esc(o.semana) + (o.enFicha === false ? ' (no sale)' : '') + '</a>' : '') + '</div>' +
       (med.length ? '<h3>Pasar medidas al registro de medidas correctoras</h3>' + med.map((m) => '<div class="row-add"><span>' + esc(m.texto) + '</span>' + (m.registrada ? '<span class="badge b-ok">en el registro</span>' : '<button class="btn small ghost" data-med="' + esc((o.medidas || []).indexOf(m)) + '">Pasar</button>') + '</div>').join('') : '') + '</section>' +
       '<section class="card"><h2>Historial</h2><p class="muted small">Versión actual: ' + (o.ver || 1) + ' · guardada el ' + new Date(o.ts).toLocaleString('es-ES') + '</p>' + (vers ? '<a class="btn ghost small" href="#/obs/' + esc(o.id) + '/versiones">Ver ' + vers + ' versión' + (vers === 1 ? '' : 'es') + ' anterior' + (vers === 1 ? '' : 'es') + '</a>' : '') +
       '<div class="actions"><button class="btn ghost danger" id="b-del">Borrar observación</button></div></section>';
     $('#b-md').addEventListener('click', () => C.descargar(o.id + '_' + o.fecha + '.md', fichaMD(o), 'text/markdown;charset=utf-8'));
-    $('#b-dia').addEventListener('click', () => {
-      const si = o.peligros.filter((p) => p.r === 'si').map((p) => p.p);
-      sessionStorage.setItem('prl-prefill-diario', JSON.stringify({ fecha: o.fecha, act: o.act, aspectos: 'Observación ' + o.id + ' (' + (ESCENA()[o.escena] || { titulo: '' }).titulo.toLowerCase() + '): ' + (si.length ? si.join('; ') : 'sin peligros visibles marcados') + '.', evidencia: 'Ficha de observación ' + o.id }));
-      location.hash = '#/diario/nuevo' + (o.act && C.ACTS[o.act] ? '/' + o.act : '');
-    });
-    $('#b-pi').addEventListener('click', async () => {
-      const pid = await siguienteId('pi', 'PI-');
-      const r = { id: pid, origen: o.id, titulo: (ESCENA()[o.escena] || { titulo: 'Observación' }).titulo, apartado: '', relacion: [], estado: 'En revisión', marca: 'Actividades del alumno', texto: fichaMD(o, true), creado: Date.now() };
-      await guardarVersion('pi', r); C.toast('Copia ' + pid + ' creada en el espacio PI. Revísala.'); location.hash = '#/obs/pi/' + pid;
-    });
+    $('#b-dia').addEventListener('click', () => irAlDiario(o));
+    $('#b-pi').addEventListener('click', async () => { const pid = await crearPI(o); C.toast('Copia ' + pid + ' creada en el espacio PI. Revísala.'); location.hash = '#/obs/pi/' + pid; });
+    $('#b-fs').addEventListener('click', async () => { o.enFicha = o.enFicha === false; await ODB.put('obs', o); C.toast(o.enFicha ? 'Sale en la ficha semanal' : 'Ya no sale en la ficha semanal'); detalle(id); });
     C.view.querySelectorAll('[data-med]').forEach((b) => b.addEventListener('click', async () => {
       const m = o.medidas[Number(b.dataset.med)];
       await DB.put('medidas', { fecha: o.fecha, origen: 'Observación ' + o.id, descripcion: m.p ? m.p + ': ' + m.texto : m.texto, responsable: 'A definir por la empresa', plazo: o.plazo || '', estado: 'Pendiente', notas: '', ts: Date.now() });
@@ -605,7 +630,7 @@
       existentes: Object.fromEntries(['col', 'senal', 'org', 'epi'].map((k) => [k, txt((o.existentes || {})[k])])),
       eval: { g: ['LD', 'D', 'ED'].includes(ev.g) ? ev.g : '', pr: ['ND', 'B', 'M', 'A'].includes(ev.pr) ? ev.pr : 'ND', motivo: txt(ev.motivo, 500) },
       medidas: arr(o.medidas, 300).map((m) => ({ pid: txt(m && m.pid, 30), p: txt(m && m.p, 300), nivel: txt(m && m.nivel, 10), texto: txt(m && m.texto, 1000), sel: !!(m && m.sel), sug: !!(m && m.sug), registrada: !!(m && m.registrada) })),
-      plazo: /^\d{4}-\d{2}-\d{2}$/.test(o.plazo || '') ? o.plazo : '', comprobar: txt(o.comprobar), notas: txt(o.notas)
+      plazo: /^\d{4}-\d{2}-\d{2}$/.test(o.plazo || '') ? o.plazo : '', comprobar: txt(o.comprobar), notas: txt(o.notas), enFicha: o.enFicha !== false
     };
   }
   function limpiarPI(r) {
@@ -668,5 +693,6 @@
     return C.V.noexiste();
   }
 
-  window.OBS = { init(ctx) { C = ctx; }, salir() { if (W) { resetFoto(); W = null; } }, ruta, exportar, validar, importar, contar, borrarTodo, csvFCT, exportarPI, _fichaMD: fichaMD };
+  window.OBS = { init(ctx) { C = ctx; }, salir() { if (W) { resetFoto(); W = null; } }, ruta, exportar, validar, importar, contar, borrarTodo, csvFCT, exportarPI, _fichaMD: fichaMD,
+    obsTodas: () => ODB.all('obs'), piTodas: () => ODB.all('pi'), lineaFicha, SEMANAS };
 })();
