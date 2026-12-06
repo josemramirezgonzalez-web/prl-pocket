@@ -1,4 +1,9 @@
-# PRL Pocket · versión 1.5.0 (06/12/2026)
+# PRL Pocket · versión 1.5.1 (06/12/2026)
+
+## Cambios de la versión 1.5.1
+
+- Espacio PI vacío: explica por qué no se puede exportar y lista las observaciones sin copia, con un botón «Crear copia PI» en cada una. Antes solo aparecía el botón de exportar en gris.
+- Cada copia del espacio PI tiene su botón «Exportar esta copia (.md)».
 
 ## Cambios de la versión 1.5.0
 

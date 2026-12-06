@@ -554,11 +554,19 @@
   async function listaPI() {
     C.setTitle('Espacio PI', true); C.navActivo('fct');
     const filas = (await ODB.all('pi')).sort((a, b) => a.id.localeCompare(b.id));
+    const conCopia = new Set(filas.map((r) => r.origen));
+    const sinCopia = (await ODB.all('obs')).filter((o) => !conCopia.has(o.id)).sort((a, b) => a.id.localeCompare(b.id));
     C.view.innerHTML = tabs('pi') +
       '<section class="intro"><p>Copias anonimizadas de tus observaciones para trabajarlas en el Proyecto Integrado. Cambiar una copia no cambia la observación original. La app no escribe nada en el PI: exportas el texto y decides tú qué usar.</p></section>' +
-      '<div class="actions"><button class="btn ghost" id="b-pimd"' + (filas.length ? '' : ' disabled') + '>Exportar espacio PI (.md)</button></div>' +
-      '<div class="list">' + (filas.length ? filas.map((r) => '<a class="item" href="#/obs/pi/' + esc(r.id) + '"><span class="item-t">' + esc(r.id) + ' · ' + esc(r.titulo) + '</span><span class="item-k">' + esc(r.apartado || 'Apartado sin asignar') + '</span><span class="item-s">' + esc(r.estado) + ' · ' + esc(r.marca) + '</span></a>').join('') : '<p class="muted pad">Todavía no hay copias. Ábrelas desde una observación con «Pasar una copia anonimizada al espacio PI».</p>') + '</div>';
-    $('#b-pimd').addEventListener('click', () => exportarPI());
+      (filas.length ? '<div class="actions"><button class="btn ghost" id="b-pimd">Exportar espacio PI (.md)</button></div>' : '<div class="callout c-emp"><span class="ctag">Vacío</span>Aún no hay copias en el espacio PI, así que no hay nada que exportar. Crea una copia desde una observación (abajo) y después exporta. Para exportar la ficha completa de una observación, ábrela y pulsa «Exportar .md».</div>') +
+      '<div class="list">' + (filas.length ? filas.map((r) => '<a class="item" href="#/obs/pi/' + esc(r.id) + '"><span class="item-t">' + esc(r.id) + ' · ' + esc(r.titulo) + '</span><span class="item-k">' + esc(r.apartado || 'Apartado sin asignar') + '</span><span class="item-s">' + esc(r.estado) + ' · ' + esc(r.marca) + '</span></a>').join('') : '<p class="muted pad">Todavía no hay copias.</p>') + '</div>' +
+      (sinCopia.length ? '<section class="card"><h2>Observaciones sin copia PI</h2><p class="muted small">La copia es anonimizada (sin fecha, lugar ni foto) y queda «En revisión». Crearla es tu decisión: nada pasa al PI solo.</p>' +
+        sinCopia.map((o) => '<div class="row-add"><span>' + esc(o.id) + ' · ' + esc(C.fmtFecha(o.fecha)) + ' · ' + esc((ESCENA()[o.escena] || { titulo: '' }).titulo) + '</span><button class="btn small ghost" data-copia="' + esc(o.id) + '">Crear copia PI</button></div>').join('') + '</section>' : '');
+    const bmd = $('#b-pimd'); if (bmd) bmd.addEventListener('click', () => exportarPI());
+    C.view.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => {
+      const o = await ODB.get('obs', b.dataset.copia); if (!o) return;
+      const pid = await crearPI(o); C.toast('Copia ' + pid + ' creada. Revísala antes de exportar.'); location.hash = '#/obs/pi/' + pid;
+    }));
   }
   async function exportarPI() {
     const filas = (await ODB.all('pi')).sort((a, b) => a.id.localeCompare(b.id));
@@ -582,10 +590,16 @@
       '<label class="fld"><span>Estado</span><select name="estado">' + ['En revisión', 'Lista'].map((x) => '<option' + (x === r.estado ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
       '<label class="fld"><span>Marca de trazabilidad</span><select name="marca">' + MARCAS.map((x) => '<option' + (x === r.marca ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
       '<label class="fld"><span>Texto de trabajo (formato con ## para títulos y | para tablas)</span><textarea name="texto" rows="16">' + esc(r.texto) + '</textarea></label>' +
-      '<div class="actions"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" id="b-prev">Vista previa</button></div></form>' +
+      '<div class="actions"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" id="b-prev">Vista previa</button><button class="btn ghost" type="button" id="b-pi1">Exportar esta copia (.md)</button></div></form>' +
       '<article class="ficha md" id="pi-prev" hidden></article>' +
       '<section class="card"><p class="muted small">Copia de ' + esc(r.origen) + ' · versión ' + (r.ver || 1) + '</p>' + (vers ? '<a class="btn ghost small" href="#/obs/' + esc(r.id) + '/versiones">Ver versiones anteriores (' + vers + ')</a>' : '') +
       '<div class="actions"><button class="btn ghost danger" id="b-del">Borrar esta copia</button></div></section>';
+    $('#b-pi1').addEventListener('click', () => {
+      const fd = new FormData($('#fpi')); const marca = String(fd.get('marca')), ap = String(fd.get('apartado') || ''), rel = fd.getAll('relacion').map(String);
+      const md = '# ' + r.id + ' · ' + (String(fd.get('titulo') || '').trim() || r.titulo) + '\n\n- Apartado de destino: ' + (ap || 'sin asignar') + '\n- Marca de trazabilidad: «' + marca + '»\n- Estado: ' + fd.get('estado') + '\n' + (rel.length ? '- Relación: ' + rel.join(', ') + '\n' : '') +
+        '\nTexto de trabajo anonimizado: revisar antes de usarlo en el Proyecto Integrado. Si has cambiado algo, guárdalo también en la app.\n\n' + String(fd.get('texto') || '').replace(/^## /gm, '### ') + '\n';
+      C.descargar(r.id + '_PI_' + C.sello() + '.md', md, 'text/markdown;charset=utf-8');
+    });
     $('#b-prev').addEventListener('click', () => { const el = $('#pi-prev'); el.innerHTML = window.MD.render(new FormData($('#fpi')).get('texto')); el.hidden = false; el.scrollIntoView(); });
     $('#fpi').addEventListener('submit', async (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
