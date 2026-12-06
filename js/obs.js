@@ -486,7 +486,8 @@
       $('#obs-l').innerHTML = '<p class="muted pad">' + r.length + ' de ' + filas.length + ' observaciones</p><div class="list">' + (r.length ? r.map((o) => {
         const niv = nivelDe(o.eval); const n = o.peligros.filter((p) => p.r === 'si').length;
         return '<a class="item" href="#/obs/' + esc(o.id) + '"><span class="item-t">' + esc(o.id) + ' · ' + C.fmtFecha(o.fecha) + (o.semana ? ' · ' + esc(o.semana) : '') + (o.act ? ' · ' + esc(o.act) : '') + '</span><span class="item-k">' + esc(E[o.escena] ? E[o.escena].titulo : '') + '</span><span class="item-s">' + esc((o.actividad || '').slice(0, 100)) + ' · ' + n + ' peligro' + (n === 1 ? '' : 's') + (niv ? ' · ' + esc(niv) : '') + (o.conFoto ? ' · con foto' : '') + '</span></a>';
-      }).join('') : '<p class="muted pad">Todavía no hay observaciones.</p>') + '</div>';
+      }).join('') : (filas.length ? '<div class="callout c-emp"><span class="ctag">Filtros</span>Tienes ' + filas.length + ' observaci' + (filas.length === 1 ? 'ón' : 'ones') + ', pero ninguna coincide con los filtros de arriba. <button type="button" class="btn small ghost" id="b-nofil">Quitar filtros</button></div>' : '<p class="muted pad">Todavía no hay observaciones guardadas en este navegador. Las del móvil y las del ordenador no se comparten solas: se pasan con la copia .json.</p>')) + '</div>';
+      const nf = $('#b-nofil'); if (nf) nf.addEventListener('click', () => { sessionStorage.removeItem('prl-obs-filtro'); lista(); });
     };
     $('#flt').addEventListener('input', pintar); $('#flt').addEventListener('submit', (e) => e.preventDefault());
     const bd = $('#b-desc'); if (bd) bd.addEventListener('click', (e) => { e.preventDefault(); if (confirm('¿Descartar el borrador?')) { sessionStorage.removeItem(BORRADOR); W = null; lista(); } });

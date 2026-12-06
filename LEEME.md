@@ -4,6 +4,7 @@
 
 - Espacio PI vacío: explica por qué no se puede exportar y lista las observaciones sin copia, con un botón «Crear copia PI» en cada una. Antes solo aparecía el botón de exportar en gris.
 - Cada copia del espacio PI tiene su botón «Exportar esta copia (.md)».
+- Registro FCT: si hay observaciones pero los filtros de arriba (semana, tipo, actividad o texto) las ocultan, lo dice y ofrece «Quitar filtros». Antes decía «Todavía no hay observaciones». Si de verdad no hay ninguna, recuerda que las del móvil y las del ordenador no se comparten solas.
 
 ## Cambios de la versión 1.5.0
 
