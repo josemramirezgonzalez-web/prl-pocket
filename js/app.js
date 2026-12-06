@@ -164,10 +164,11 @@
     const tiles = (FCT.ras.length ? '<a class="tile tile-fct" href="#/fct"><span class="tile-i">RA</span><span class="tile-t">Mi FCT</span><span class="tile-n">Resultados de aprendizaje</span></a>' : '') + P.modulos.map((m) => '<a class="tile" href="#/m/' + m.id + '"><span class="tile-i">' + m.icono + '</span><span class="tile-t">' + esc(m.titulo) + '</span><span class="tile-n">' + m.fichas.length + ' fichas</span></a>').join('')
       + '<a class="tile" href="#/checklists"><span class="tile-i">☑</span><span class="tile-t">Checklists</span><span class="tile-n">' + P.checklists.length + ' listas</span></a>'
       + '<a class="tile" href="#/diario"><span class="tile-i">✎</span><span class="tile-t">Diario FCT</span><span class="tile-n">Registro local</span></a>'
+      + (window.OBS ? '<a class="tile" href="#/obs"><span class="tile-i">◉</span><span class="tile-t">Observaciones</span><span class="tile-n">Foto y análisis guiado</span></a>' : '')
       + '<a class="tile" href="#/glosario"><span class="tile-i">Az</span><span class="tile-t">Glosario</span><span class="tile-n">' + P.glosario.length + ' términos</span></a>';
     view.innerHTML =
       '<form class="search-home" id="f-home" role="search"><input id="q-home" type="search" placeholder="Buscar en fichas, glosario y listas" autocomplete="off" enterkeyhint="search"><button class="btn">Buscar</button></form>' +
-      '<nav class="quick" aria-label="En el trabajo"><a href="#/c/visita">Preparar visita</a><a href="#/c/observacion">Observación</a><a href="#/c/inspeccion">Inspección</a><a href="#/diario/nuevo">+ Diario</a></nav>' +
+      '<nav class="quick" aria-label="En el trabajo"><a href="#/c/visita">Preparar visita</a><a href="#/c/observacion">Observación</a><a href="#/c/inspeccion">Inspección</a><a href="#/diario/nuevo">+ Diario</a>' + (window.OBS ? '<a href="#/obs/nueva">+ Observación</a>' : '') + '</nav>' +
       '<div class="grid">' + tiles + '</div>' +
       '<section class="card"><h2>Favoritos</h2>' + (favs.length ? favs.slice(0, 6).map((x) => filaEnlace(hrefDe(x), x.titulo, x.tipo === 'ficha' ? 'Ficha' : x.tipo === 'lista' ? 'Checklist' : 'Glosario')).join('') + (favs.length > 6 ? '<a class="more" href="#/favoritos">Ver todos (' + favs.length + ')</a>' : '') : '<p class="muted">Pulsa ☆ en cualquier ficha para guardarla aquí.</p>') + '</section>' +
       '<section class="card"><h2>Últimas consultas</h2>' + (hist.length ? hist.slice(0, 6).map((x) => filaEnlace(hrefDe(x), x.titulo, new Date(x.ts).toLocaleDateString('es-ES'))).join('') + '<a class="more" href="#/historial">Ver historial</a>' : '<p class="muted">Aún no has consultado ninguna ficha.</p>') + '</section>' +
@@ -370,6 +371,11 @@
     const nuevo = id === 'nuevo';
     const reg = nuevo ? { fecha: hoyISO(), horas: store === 'diario' ? 5 : undefined, estado: 'Pendiente', act: ACTS[raPre] ? raPre : '' } : await DB.get(store, Number(id));
     if (!reg) return V.noexiste();
+    if (nuevo && store === 'diario') {
+      // Datos que deja una observación al pulsar «Crear la entrada del diario»
+      try { const pre = JSON.parse(sessionStorage.getItem('prl-prefill-diario') || 'null'); if (pre) { ['fecha', 'act', 'aspectos', 'evidencia'].forEach((k) => { if (pre[k]) reg[k] = String(pre[k]); }); } } catch (e) { /* sin datos */ }
+      sessionStorage.removeItem('prl-prefill-diario');
+    }
     const codsAntes = store === 'diario' ? codigosDe(reg) : [];
     if (store === 'diario' && !reg.act) reg.act = codsAntes[0] || '';
     const volverA = store === 'diario' ? (ACTS[raPre] ? '#/fct/' + ACTS[raPre].ra.id : '#/diario') : '#/medidas';
@@ -412,6 +418,7 @@
     const st = (await DB.get('listas', 'fct')) || { id: 'fct', marcados: {}, notas: '', ts: 0 };
     const diario = await DB.all('diario');
     const horas = diario.reduce((n, f) => n + (parseFloat(f.horas) || 0), 0);
+    const nObs = window.OBS ? (await OBS.contar()).obs : 0;
     const tabs = '<nav class="tabs" role="tablist"><a role="tab" href="#/fct" class="' + (!tab ? 'on' : '') + '">Resumen</a>' +
       FCT.ras.map((r) => '<a role="tab" href="#/fct/' + r.id + '" class="' + (tab === r.id ? 'on' : '') + '">' + esc(r.corto) + '</a>').join('') + '</nav>';
     let body = '';
@@ -422,8 +429,8 @@
       const nEvid = diario.filter((d) => (d.evidencia || '').trim()).length, sinVinc = diario.filter((d) => !codigosDe(d).length).length;
       const ult = diario.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id).slice(0, 3);
       body = '<section class="card"><h2>Horas</h2><div class="prog big"><span class="bar"><i data-w="' + Math.min(100, Math.round(100 * horas / FCT.horas)) + '"></i></span><span>' + horas.toLocaleString('es-ES') + ' / ' + FCT.horas + ' h</span></div><p class="muted small">Total del calendario del Anexo II: 52 jornadas de 5 h.</p>' +
-        '<div class="stats"><div><b>' + nTrab + '/' + todas.length + '</b><span>actividades trabajadas</span></div><div><b>' + nAnot + '</b><span>con anotaciones</span></div><div><b>' + (todas.length - nTrab) + '</b><span>pendientes</span></div><div><b>' + nEvid + '</b><span>entradas con evidencia</span></div></div>' +
-        '<div class="actions"><a class="btn" href="#/diario/nuevo">+ Nueva entrada</a><a class="btn ghost" href="#/diario">Diario</a><button class="btn ghost" id="b-pi">Exportar para el PI</button></div></section>' +
+        '<div class="stats"><div><b>' + nTrab + '/' + todas.length + '</b><span>actividades trabajadas</span></div><div><b>' + nAnot + '</b><span>con anotaciones</span></div><div><b>' + (todas.length - nTrab) + '</b><span>pendientes</span></div><div><b>' + nEvid + '</b><span>entradas con evidencia</span></div>' + (window.OBS ? '<div><b>' + nObs + '</b><span>observaciones</span></div>' : '') + '</div>' +
+        '<div class="actions"><a class="btn" href="#/diario/nuevo">+ Nueva entrada</a><a class="btn ghost" href="#/diario">Diario</a>' + (window.OBS ? '<a class="btn ghost" href="#/obs">Observaciones</a>' : '') + '<button class="btn ghost" id="b-pi">Exportar para el PI</button></div></section>' +
         '<div class="list">' + FCT.ras.map((r) => {
           const n = r.actividades.length, h = r.actividades.filter((a) => trabajada(a.cod)).length;
           const ent = diario.filter((d) => codigosDe(d).some((c) => ACTS[c].ra === r)).length;
@@ -500,6 +507,7 @@
       filaEnlace('#/favoritos', 'Favoritos') + filaEnlace('#/historial', 'Últimas consultas') +
       filaEnlace('#/diario', 'Diario FCT', 'Todas las entradas') +
       filaEnlace('#/medidas', 'Registro de medidas correctoras') +
+      (window.OBS ? filaEnlace('#/obs', 'Observaciones con foto', 'Registro FCT y espacio PI') : '') +
       filaEnlace('#/normas', 'Catálogo de normas citadas', 'Estado de verificación') +
       filaEnlace('#/copia', 'Copia de seguridad y exportación', 'JSON, CSV y Markdown') +
       filaEnlace('#/acerca', 'Acerca de, privacidad y actualización') + '</div>';
@@ -515,19 +523,23 @@
   V.copia = async () => {
     setTitle('Copia de seguridad', true); navActivo('mas');
     const n = {}; for (const s of DB.STORES) n[s] = (await DB.all(s)).length;
-    view.innerHTML = '<section class="card"><h2>Tus datos en este teléfono</h2><p>Entradas del diario: <b>' + n.diario + '</b> · Medidas: <b>' + n.medidas + '</b> · Listas usadas: <b>' + n.listas + '</b> · Favoritos: <b>' + n.favoritos + '</b></p>' +
+    const no = window.OBS ? await OBS.contar() : null;
+    view.innerHTML = '<section class="card"><h2>Tus datos en este teléfono</h2><p>Entradas del diario: <b>' + n.diario + '</b> · Medidas: <b>' + n.medidas + '</b> · Listas usadas: <b>' + n.listas + '</b> · Favoritos: <b>' + n.favoritos + '</b>' + (no ? ' · Observaciones: <b>' + no.obs + '</b> · Copias PI: <b>' + no.pi + '</b> · Fotos anonimizadas guardadas: <b>' + no.fotos + '</b>' : '') + '</p>' +
+      (no ? '<p class="muted small">La copia .json incluye las observaciones y el espacio PI, pero no las fotos. Si quieres conservar una foto anonimizada, descárgala desde su observación.</p>' : '') +
       '<div class="callout c-avi"><span class="ctag">Importante</span>Los datos solo están en este navegador. Si borras los datos de Chrome o desinstalas la app, se pierden. Haz una copia JSON cada semana (por ejemplo, el viernes al preparar la ficha de Moodle) y guárdala en tu Drive o en el ordenador.</div></section>' +
       '<section class="card"><h2>Exportar</h2><div class="stack">' +
       '<button class="btn" id="e-json">Copia completa (.json)</button>' +
       '<button class="btn ghost" id="e-pi">Diario por RA para el PI (.md)</button>' +
       '<button class="btn ghost" id="e-csv">Diario en tabla (.csv, abre en Excel)</button>' +
       '<button class="btn ghost" id="e-md">Diario en texto (.md)</button>' +
-      '<button class="btn ghost" id="e-mcsv">Medidas correctoras (.csv)</button></div></section>' +
+      '<button class="btn ghost" id="e-mcsv">Medidas correctoras (.csv)</button>' +
+      (no ? '<button class="btn ghost" id="e-ocsv">Observaciones FCT (.csv)</button><button class="btn ghost" id="e-opi">Espacio PI (.md)</button>' : '') + '</div></section>' +
       '<section class="card"><h2>Restaurar copia</h2><p class="muted">Elige un archivo .json exportado desde esta app.</p><input type="file" id="i-file" accept=".json,application/json"><label class="chk"><input type="checkbox" id="i-rep"> Sustituir los datos actuales (si no, se combinan)</label><button class="btn ghost" id="i-go">Importar</button></section>' +
-      '<section class="card"><h2>Borrar todo</h2><p class="muted">Elimina diario, medidas, listas, favoritos e historial de este teléfono.</p><button class="btn ghost danger" id="b-wipe">Borrar todos mis datos</button></section>';
+      '<section class="card"><h2>Borrar todo</h2><p class="muted">Elimina diario, medidas, listas, favoritos, historial' + (no ? ', observaciones, espacio PI y fotos' : '') + ' de este teléfono.</p><button class="btn ghost danger" id="b-wipe">Borrar todos mis datos</button></section>';
     $('#e-json').addEventListener('click', async () => descargar('prl-pocket_copia_' + sello() + '.json', JSON.stringify(await DB.exportAll(), null, 2), 'application/json'));
     const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     $('#e-pi').addEventListener('click', exportarPI);
+    if (no) { $('#e-ocsv').addEventListener('click', () => OBS.csvFCT()); $('#e-opi').addEventListener('click', () => OBS.exportarPI()); }
     $('#e-csv').addEventListener('click', async () => {
       const filas = (await DB.all('diario')).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
       const cols = CAMPOS.diario.map((c) => c[0]);
@@ -557,6 +569,7 @@
         if (file.size > 20 * 1024 * 1024) throw new Error('el archivo es demasiado grande');
         let obj; try { obj = JSON.parse(await file.text()); } catch (e) { throw new Error('el archivo no es un JSON válido'); }
         const datos = DB.validar(obj); // comprueba todo antes de tocar nada
+        const datosObs = window.OBS ? OBS.validar(obj.observaciones) : null;
         const n = datos.diario ? datos.diario.length : 0;
         const rep = $('#i-rep').checked;
         if (rep) {
@@ -564,13 +577,16 @@
           descargar('prl-pocket_antes_de_restaurar_' + sello() + '.json', JSON.stringify(await DB.exportAll(), null, 2), 'application/json');
         }
         const r = await DB.importAll(obj, rep);
-        toast('Copia importada: ' + (r.diario || 0) + ' entradas de diario'); V.copia();
+        const ro = window.OBS ? await OBS.importar(datosObs, rep) : null;
+        toast('Copia importada: ' + (r.diario || 0) + ' entradas de diario' + (ro && (ro.obs || ro.pi) ? ', ' + ro.obs + ' observaciones y ' + ro.pi + ' copias PI' + (ro.renumeradas ? ' (' + ro.renumeradas + ' con número nuevo)' : '') : '')); V.copia();
       } catch (err) { toast('No se pudo importar: ' + err.message + '. No se ha cambiado nada.'); }
     });
     $('#b-wipe').addEventListener('click', async () => {
       if (!confirm('¿Seguro? Se borrarán todos tus registros de este teléfono.')) return;
       if (!confirm('Última confirmación: ¿has hecho una copia JSON?')) return;
-      for (const s of DB.STORES) await DB.clear(s); toast('Datos borrados'); V.copia();
+      for (const s of DB.STORES) await DB.clear(s);
+      if (window.OBS) await OBS.borrarTodo();
+      toast('Datos borrados'); V.copia();
     });
   };
 
@@ -580,7 +596,7 @@
     view.innerHTML = '<article class="ficha md">' + MD.render(
       '## PRL Pocket\n\nVersión del contenido: **' + P.version + '** (' + P.fechaContenido + ').\n\nHerramienta personal de consulta y apoyo al aprendizaje durante la FCT del CFGS de Prevención de Riesgos Profesionales. **No es una aplicación oficial de ninguna empresa** ni contiene información de empresas, clientes ni procedimientos internos.\n\n' +
       '## Cómo leer las fichas\n\n> LEY: obligación recogida en una norma.\n\n> TÉCNICA: criterio técnico (NTP, guías del INSST, normas UNE).\n\n> EMPRESA: depende del procedimiento interno, el permiso de trabajo o las instrucciones de la empresa y del fabricante.\n\n' +
-      '## Privacidad\n\n- Sin cuentas, sin servidores, sin IA y sin analítica.\n- La app no puede conectarse a ningún sitio externo (lo impide su política de seguridad).\n- Diario, listas, medidas y favoritos se guardan solo en este teléfono (IndexedDB).\n\n' +
+      '## Privacidad\n\n- Sin cuentas, sin servidores, sin IA y sin analítica.\n- La app no puede conectarse a ningún sitio externo (lo impide su política de seguridad).\n- Diario, listas, medidas, favoritos y observaciones se guardan solo en este teléfono (IndexedDB).\n- Fotos: la original nunca se guarda. Solo se conserva la versión anonimizada (reducida y sin datos EXIF ni GPS) si eliges guardarla.\n\n' +
       '## Límites del contenido\n\n> AVISO: El contenido es una base de estudio. No sustituye a la evaluación de riesgos, a los procedimientos y permisos de trabajo de la empresa, a las instrucciones del fabricante ni al criterio del técnico competente. Cada norma indica si se comprobó en el BOE consolidado y en qué fecha; vuelve a comprobarla antes de citarla.\n\n' +
       '## Funcionamiento sin conexión\n\nTodo el contenido se descarga al instalar la app. Cuando publiques una versión nueva y abras la app con conexión, aparecerá el aviso «Actualizar».\n\nAlmacenamiento persistente concedido: **' + (persist ? 'sí' : 'no (Chrome puede liberar espacio si el teléfono va muy lleno; haz copias)') + '**.'
     ) + '</article>';
@@ -588,10 +604,14 @@
 
   V.noexiste = async () => { setTitle('No encontrado', true); view.innerHTML = '<p class="pad">Esta página no existe. <a href="#/">Volver al inicio</a></p>'; };
 
+  /* ---------- Observaciones con foto (js/obs.js) ---------- */
+  if (window.OBS) OBS.init({ V, view, setTitle, navActivo, toast, descargar, hoyISO, fmtFecha, sello, FCT, ACTS, raTexto, FICHAS });
+
   /* ---------- Router ---------- */
   async function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const [a, b] = [parts[0], parts.slice(1).join('/')];
+    if (a !== 'obs' && window.OBS) OBS.salir(); // al salir del asistente, la foto en memoria se descarta
     try {
       if (!a) await V.inicio();
       else if (a === 'm') await V.modulo(b);
@@ -603,6 +623,7 @@
       else if (a === 'medidas') b ? await editar('medidas', b) : await V.medidas();
       else if (a === 'glosario') await V.glosario(b);
       else if (a === 'fct') await V.fct(b);
+      else if (a === 'obs' && window.OBS) await OBS.ruta(b);
       else if (V[a] && !['ficha', 'modulo', 'lista', 'fct'].includes(a)) await V[a]();
       else await V.noexiste();
     } catch (e) {

@@ -51,6 +51,8 @@
     async exportAll() {
       const out = { app: 'PRL Pocket', formato: 1, exportado: new Date().toISOString(), datos: {} };
       for (const st of this.STORES) out.datos[st] = await this.all(st);
+      // Observaciones (base de datos aparte, desde 1.4.0). Las fotos no van en la copia.
+      if (window.OBS) out.observaciones = await window.OBS.exportar();
       return out;
     },
     /* Comprueba el archivo completo ANTES de tocar nada. Devuelve los datos limpios o lanza un error. */

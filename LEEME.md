@@ -1,4 +1,18 @@
-# PRL Pocket · versión 1.3.4 (05/12/2026)
+# PRL Pocket · versión 1.4.0 (06/12/2026)
+
+## Cambios de la versión 1.4.0
+
+- Nueva sección **Observaciones** (Inicio, Mi FCT y Más): observación con foto opcional y análisis guiado en ocho pantallas (foto y datos, escena, peligros, riesgos y consecuencias, medidas existentes, evaluación orientativa, medidas propuestas y revisión).
+- Foto: recorte, giro, difuminado y tapado a mano. La app vuelve a generar la imagen a 1.600 px como máximo y sin datos EXIF ni GPS. La original nunca se guarda. Al guardar eliges entre solo la ficha o la ficha con la foto anonimizada. Hay que confirmar que no queda nada identificativo antes de seguir.
+- Autorización de la foto: «pendiente» por defecto. Con ese valor la foto no entra en el PDF ni en el espacio PI.
+- Registro FCT con filtros por semana (S01 a S12), tipo de escena, actividad del Anexo I y texto. Cada edición crea una versión nueva y las anteriores se pueden consultar.
+- Desde una observación: crear la entrada del diario de ese día, pasar medidas al registro de medidas correctoras y pasar una copia anonimizada al espacio PI.
+- Espacio PI separado: apartado de destino, relación con evaluación, planificación o plan de emergencia, estado y marca de trazabilidad. Exportación .md por apartado.
+- Exportación: ficha en .md y en PDF (impresión de Chrome), registro FCT en .csv y espacio PI en .md.
+- Las observaciones van en una base de datos aparte (`prl-pocket-obs`). Los datos de antes no se tocan, y si se vuelve a una versión anterior siguen funcionando.
+- La copia .json incluye observaciones y espacio PI, pero no las fotos. Una copia de la 1.4.0 se puede importar en la 1.3.4: se cargan los datos de siempre y se ignoran las observaciones.
+- Sin conexiones externas, sin API y sin IA. La política de seguridad (CSP) no cambia.
+- Las horas siguen siendo 260 (Anexo II).
 
 ## Cambios de la versión 1.3.3
 
@@ -63,7 +77,7 @@ Android solo instala una PWA si se abre desde una dirección `https://`. GitHub 
 
 1. Entra en github.com con tu cuenta.
 2. Pulsa **New repository**. Nombre: `prl-pocket`. Marca **Public** (Pages gratis exige repositorio público: el contenido de la app es genérico; tu diario nunca sale del teléfono). Crea el repositorio.
-3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.3.4` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
+3. En el repositorio, pulsa **Add file > Upload files** y arrastra **el contenido** de la carpeta `app_prl_pocket_v1.4.0` (index.html, sw.js, las carpetas css, js, data, icons…), no la carpeta en sí. Pulsa **Commit changes**.
 4. Ve a **Settings > Pages**. En *Build and deployment*, Source: **Deploy from a branch**; Branch: **main** y carpeta **/(root)**. Guarda.
 5. En uno o dos minutos aparecerá la dirección: `https://TU-USUARIO.github.io/prl-pocket/`.
 6. En el móvil, abre esa dirección en **Chrome**. Navega un poco (inicio y alguna ficha) para que se descargue todo.
