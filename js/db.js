@@ -55,6 +55,8 @@
       if (window.OBS) out.observaciones = await window.OBS.exportar();
       // Retoques de la ficha semanal (base aparte, desde 1.5.0).
       if (window.SEMANA) out.fichaSemanal = await window.SEMANA.exportar();
+      // Inventario de emergencias y altura (base aparte, desde 1.6.0).
+      if (window.INV) out.inventario = await window.INV.exportar();
       return out;
     },
     /* Comprueba el archivo completo ANTES de tocar nada. Devuelve los datos limpios o lanza un error. */

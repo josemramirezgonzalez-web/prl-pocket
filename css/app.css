@@ -242,3 +242,10 @@ fieldset.fld .chk input[type=radio], fieldset.fld .chk input[type=checkbox] { ap
 .copia-oculta { position: fixed; left: -9999px; top: 0; opacity: 0; }
 /* Espacio PI por envío (1.5.2) */
 #pi-env { min-height: var(--tap); border-radius: 10px; border: 1px solid var(--line); padding: 0 10px; font: inherit; background: var(--card); color: var(--ink); max-width: 100%; }
+
+/* Inventario (1.6.0) */
+.fld[hidden] { display: none; }
+.calc-v { display: block; min-height: 1.4em; padding: 6px 0; }
+.tabla-inv { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 8px; }
+.tabla-inv th, .tabla-inv td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: center; }
+.tabla-inv th:first-child, .tabla-inv td:first-child { text-align: left; }

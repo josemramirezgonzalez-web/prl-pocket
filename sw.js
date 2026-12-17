@@ -1,7 +1,7 @@
 /* Service Worker de PRL Pocket.
    IMPORTANTE: cada vez que cambies cualquier archivo, sube el número de VERSION
    (por ejemplo 1.0.0 -> 1.0.1). Así el móvil descarga el contenido nuevo. */
-const VERSION = '1.5.2';
+const VERSION = '1.6.0';
 const CACHE = 'prl-pocket-' + VERSION;
 
 const ARCHIVOS = [
@@ -14,6 +14,7 @@ const ARCHIVOS = [
   './js/obs.js',
   './js/docx.js',
   './js/semana.js',
+  './js/inv.js',
   './js/app.js',
   './data/config.js',
   './data/eolico.js',

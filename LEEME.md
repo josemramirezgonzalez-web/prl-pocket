@@ -1,4 +1,16 @@
-# PRL Pocket · versión 1.5.2 (06/12/2026)
+# PRL Pocket · versión 1.6.0 (17/12/2026)
+
+## Cambios de la versión 1.6.0
+
+- Nueva sección **Inventario** (Inicio, Más y acceso rápido): material de emergencias y equipos de trabajo en altura, con los mismos campos que la plantilla Excel v2 del 17/12/2026.
+- Hoja Emergencias: tipo, descripción, fabricante, n.º de serie, uso, ubicación (por defecto Aula Tecnología), cantidad, y en los extintores agente, estado de carga (lleno, vacío, manómetro fuera de verde...) y último retimbrado. Fechas de fabricación, caducidad y última revisión.
+- Hoja Equipos de altura: tipo, norma EN, marca, n.º de serie, fabricación, puesta en servicio, vida útil, revisión periódica, persona competente, si ha detenido una caída y estado.
+- Se calculan solos, con las mismas reglas que el Excel: próxima revisión, días que faltan, próximo retimbrado, fin de vida útil y alerta (RETIRAR, CADUCADO, VENCIDO, RECARGAR, PRÓXIMO 30 DÍAS, SIN DATOS, OK). Tabla resumen por alerta.
+- «Duplicar» un equipo para dar de alta varios iguales (vacía n.º de serie, código, foto y observaciones).
+- Historial de revisiones: al guardar una revisión se actualiza la «Última revisión» del equipo (o el retimbrado).
+- Exportación a CSV por hoja (Emergencias, Equipos altura, Historial) con las columnas en el orden del Excel.
+- El inventario entra en la copia .json (base aparte «prl-pocket-inv»). Volver a la 1.5.2 no pierde nada.
+- Las fotos no se guardan en la app: solo el nombre del archivo. Sin IA ni conexiones externas.
 
 ## Cambios de la versión 1.5.2
 
