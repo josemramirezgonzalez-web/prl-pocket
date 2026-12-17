@@ -1,4 +1,12 @@
-# PRL Pocket · versión 1.6.0 (17/12/2026)
+# PRL Pocket · versión 1.6.1 (17/12/2026)
+
+## Cambios de la versión 1.6.1
+
+- Inventario: botón **Hacer foto** y **Galería** en la ficha de cada equipo. Se pueden añadir varias fotos (para un extintor: equipo entero, etiqueta y tarjeta de revisión) y marcar qué muestra cada una.
+- Las fotos se guardan solo en el teléfono, reducidas a 1600 px y sin datos EXIF ni GPS. La original no se guarda.
+- El campo «Foto» se rellena solo con los nombres (EM-001_foto1.jpg...). «Descargar fotos» las baja con ese nombre para mandarlas al proyecto.
+- Las fotos no van en la copia .json ni en el CSV. Al borrar un equipo se borran sus fotos.
+- La app no lee ni clasifica las fotos (sin IA).
 
 ## Cambios de la versión 1.6.0
 

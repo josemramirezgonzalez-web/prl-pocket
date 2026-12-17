@@ -527,7 +527,7 @@
     const n = {}; for (const s of DB.STORES) n[s] = (await DB.all(s)).length;
     const no = window.OBS ? await OBS.contar() : null;
     const ni = window.INV ? await INV.contar() : null;
-    view.innerHTML = '<section class="card"><h2>Tus datos en este teléfono</h2><p>Entradas del diario: <b>' + n.diario + '</b> · Medidas: <b>' + n.medidas + '</b> · Listas usadas: <b>' + n.listas + '</b> · Favoritos: <b>' + n.favoritos + '</b>' + (no ? ' · Observaciones: <b>' + no.obs + '</b> · Copias PI: <b>' + no.pi + '</b> · Fotos anonimizadas guardadas: <b>' + no.fotos + '</b>' : '') + (ni ? ' · Inventario: <b>' + ni.equipos + '</b> equipos y <b>' + ni.historial + '</b> revisiones' : '') + '</p>' +
+    view.innerHTML = '<section class="card"><h2>Tus datos en este teléfono</h2><p>Entradas del diario: <b>' + n.diario + '</b> · Medidas: <b>' + n.medidas + '</b> · Listas usadas: <b>' + n.listas + '</b> · Favoritos: <b>' + n.favoritos + '</b>' + (no ? ' · Observaciones: <b>' + no.obs + '</b> · Copias PI: <b>' + no.pi + '</b> · Fotos anonimizadas guardadas: <b>' + no.fotos + '</b>' : '') + (ni ? ' · Inventario: <b>' + ni.equipos + '</b> equipos, <b>' + ni.historial + '</b> revisiones y <b>' + ni.fotos + '</b> fotos (no van en el .json)' : '') + '</p>' +
       (no ? '<p class="muted small">La copia .json incluye las observaciones, el espacio PI y los retoques de la ficha semanal, pero no las fotos. Si quieres conservar una foto anonimizada, descárgala desde su observación.</p>' : '') +
       '<div class="callout c-avi"><span class="ctag">Importante</span>Los datos solo están en este navegador. Si borras los datos de Chrome o desinstalas la app, se pierden. Haz una copia JSON cada semana (por ejemplo, el viernes al preparar la ficha de Moodle) y guárdala en tu Drive o en el ordenador.</div></section>' +
       '<section class="card"><h2>Exportar</h2><div class="stack">' +
@@ -538,7 +538,7 @@
       '<button class="btn ghost" id="e-mcsv">Medidas correctoras (.csv)</button>' +
       (no ? '<button class="btn ghost" id="e-ocsv">Observaciones FCT (.csv)</button><button class="btn ghost" id="e-opi">Espacio PI (.md)</button>' : '') + '</div></section>' +
       '<section class="card"><h2>Restaurar copia</h2><p class="muted">Elige un archivo .json exportado desde esta app.</p><input type="file" id="i-file" accept=".json,application/json"><label class="chk"><input type="checkbox" id="i-rep"> Sustituir los datos actuales (si no, se combinan)</label><button class="btn ghost" id="i-go">Importar</button></section>' +
-      '<section class="card"><h2>Borrar todo</h2><p class="muted">Elimina diario, medidas, listas, favoritos, historial' + (no ? ', observaciones, espacio PI y fotos' : '') + (ni ? ', inventario' : '') + ' de este teléfono.</p><button class="btn ghost danger" id="b-wipe">Borrar todos mis datos</button></section>';
+      '<section class="card"><h2>Borrar todo</h2><p class="muted">Elimina diario, medidas, listas, favoritos, historial' + (no ? ', observaciones, espacio PI y fotos' : '') + (ni ? ', inventario y sus fotos' : '') + ' de este teléfono.</p><button class="btn ghost danger" id="b-wipe">Borrar todos mis datos</button></section>';
     $('#e-json').addEventListener('click', async () => descargar('prl-pocket_copia_' + sello() + '.json', JSON.stringify(await DB.exportAll(), null, 2), 'application/json'));
     const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     $('#e-pi').addEventListener('click', exportarPI);

@@ -3,8 +3,10 @@
      «Equipos altura» e «Historial revisiones». Las columnas calculadas (próxima revisión, días,
      retimbrado, fin de vida útil y alerta) se calculan aquí con las mismas reglas.
    - Se guarda solo en este navegador, en la base aparte «prl-pocket-inv», y entra en la copia .json.
-   - Las fotos NO se guardan en la app: se hacen con la cámara del móvil y aquí solo se apunta
-     el nombre del archivo. Sin IA, sin conexiones externas.
+   - Fotos (desde 1.6.1): botón de cámara en la ficha de cada equipo. Se guardan solo en este
+     teléfono, reducidas y sin EXIF ni GPS (la original no se guarda). No van en el .json ni en el CSV:
+     se descargan con «Descargar fotos» (EM-001_foto1.jpg...) para mandarlas al proyecto.
+     La app no lee ni clasifica las fotos: sin IA, sin conexiones externas.
    - Exporta un CSV por hoja, con las cabeceras en el mismo orden que el Excel, para pegarlo en él.
 */
 (function () {
@@ -14,11 +16,12 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((resolve, reject) => {
-      const r = indexedDB.open(NOMBRE, 1);
+      const r = indexedDB.open(NOMBRE, 2);
       r.onupgradeneeded = () => {
         const db = r.result;
         if (!db.objectStoreNames.contains('equipos')) db.createObjectStore('equipos', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('historial')) db.createObjectStore('historial', { keyPath: 'id', autoIncrement: true });
+        if (!db.objectStoreNames.contains('fotos')) db.createObjectStore('fotos', { keyPath: 'id', autoIncrement: true });
       };
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);
@@ -135,6 +138,22 @@
     return pref + '-' + String((n.length ? Math.max.apply(null, n) : 0) + 1).padStart(3, '0');
   }
 
+  /* ---------- Fotos (1.6.1) ---------- */
+  async function reducir(file) {
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {
+      src = await new Promise((res, rej) => { const im = new Image(); const u = URL.createObjectURL(file); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('No se pudo leer la imagen')); }; im.src = u; });
+    }
+    const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight, s = Math.min(1, 1600 / Math.max(w0, h0));
+    const c = document.createElement('canvas'); c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); if (src.close) src.close();
+    // Al volver a codificar desde el canvas se pierden EXIF y GPS.
+    return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+  }
+  const fotosDe = async (eqId) => (await IDB.all('fotos')).filter((f) => f.equipo === eqId).sort((a, b) => a.n - b.n);
+  const nombreFoto = (eqId, n) => eqId + '_foto' + n + '.jpg';
+  const ETQ = ['Equipo entero', 'Etiqueta / placa', 'Revisión (tarjeta, precinto)', 'Manómetro', 'Otra'];
+
   /* ---------- Vistas ---------- */
   async function lista(filtro) {
     C.setTitle('Inventario', true); C.navActivo('mas');
@@ -145,6 +164,7 @@
     const cuenta = (h) => { const o = {}; todos.filter((r) => !h || r.hoja === h).forEach((r) => { o[r._c.alerta] = (o[r._c.alerta] || 0) + 1; }); return o; };
     const tot = cuenta(''), em = cuenta('EM'), al = cuenta('AL');
     const nHist = (await IDB.all('historial')).length;
+    const nFot = {}; (await IDB.all('fotos')).forEach((f) => { nFot[f.equipo] = (nFot[f.equipo] || 0) + 1; });
     const resumen = '<table class="tabla-inv"><thead><tr><th>Alerta</th><th>Emerg.</th><th>Altura</th><th>Total</th></tr></thead><tbody>' +
       ORDEN_AL.map((a) => '<tr><td><span class="badge ' + claseAl(a) + '">' + a + '</span></td><td>' + (em[a] || 0) + '</td><td>' + (al[a] || 0) + '</td><td><b>' + (tot[a] || 0) + '</b></td></tr>').join('') +
       '<tr><td>Total equipos</td><td>' + todos.filter((r) => r.hoja === 'EM').length + '</td><td>' + todos.filter((r) => r.hoja === 'AL').length + '</td><td><b>' + todos.length + '</b></td></tr></tbody></table>';
@@ -155,7 +175,7 @@
       resumen + '</section>' +
       '<nav class="tabs" role="tablist"><a role="tab" href="#/inv" class="' + (!hoja ? 'on' : '') + '">Todo</a><a role="tab" href="#/inv/ver/EM" class="' + (hoja === 'EM' ? 'on' : '') + '">Emergencias</a><a role="tab" href="#/inv/ver/AL" class="' + (hoja === 'AL' ? 'on' : '') + '">Altura</a></nav>' +
       '<div class="list">' + (filas.length ? filas.map((r) => {
-        const sub = [r.descripcion || r.marca, r.serie ? 'n.º ' + r.serie : '', r._c.proxRev ? 'próx. revisión ' + fmt(r._c.proxRev) : '', r.carga && r.carga !== 'No aplica' ? r.carga : ''].filter(Boolean).join(' · ');
+        const sub = [r.descripcion || r.marca, r.serie ? 'n.º ' + r.serie : '', r._c.proxRev ? 'próx. revisión ' + fmt(r._c.proxRev) : '', nFot[r.id] ? '📷 ' + nFot[r.id] : '', r.carga && r.carga !== 'No aplica' ? r.carga : ''].filter(Boolean).join(' · ');
         return '<a class="item" href="#/inv/e/' + encodeURIComponent(r.id) + '"><span class="item-t">' + esc(r.id) + ' · ' + esc(r.tipo || 'Sin tipo') + (num(r.cantidad) > 1 ? ' (x' + esc(r.cantidad) + ')' : '') + '</span><span class="item-s">' + esc(sub) + '</span><span class="chips"><span class="badge ' + claseAl(r._c.alerta) + '">' + esc(r._c.alerta) + '</span></span></a>';
       }).join('') : '<p class="muted pad">Todavía no hay equipos. Empieza con «+ Emergencias» o «+ Equipo de altura».</p>') + '</div>' +
       '<section class="card"><h2>Exportar para el Excel</h2><p class="muted small">Un CSV por hoja, con las columnas en el mismo orden que la plantilla. Se abre en Excel o se manda al proyecto para volcarlo en una versión nueva del inventario.</p><div class="stack">' +
@@ -197,6 +217,12 @@
         if (tipo === 'calc') return '<div class="fld" data-calc="' + k + '"' + (ext ? ' data-ext="1"' : '') + '><span>' + lab + ' <small class="muted">(se calcula)</small></span><b class="calc-v">' + esc(k === 'alerta' ? c.alerta : calc(k)) + '</b></div>';
         return campo(k, lab, tipo, lst, reg[k] == null ? '' : reg[k], ext ? ' data-ext="1"' : '');
       }).join('') +
+      '<fieldset class="fld"><legend>Fotos del equipo</legend>' +
+      '<div class="callout c-avi"><span class="ctag">Autorización</span>Fotografía solo con el visto bueno de la tutora de la empresa. Sin personas, rótulos ni documentos.</div>' +
+      '<div class="inv-fotos" id="inv-fotos"></div>' +
+      '<div class="actions"><button class="btn ghost" type="button" id="f-cam">📷 Hacer foto</button><button class="btn ghost" type="button" id="f-gal">Galería</button><button class="btn ghost" type="button" id="f-dl" hidden>Descargar fotos</button></div>' +
+      '<input type="file" id="f-cam-in" accept="image/*" capture="environment" hidden><input type="file" id="f-gal-in" accept="image/*" multiple hidden>' +
+      '<p class="muted small">Para un extintor: equipo entero, etiqueta y tarjeta de revisión. Las fotos se quedan en el teléfono, reducidas y sin datos GPS. La app no las lee: los datos se escriben arriba, o me mandas las fotos descargadas para que los lea yo.</p></fieldset>' +
       '<p class="muted small">Periodicidades y vidas útiles orientativas: manda lo que diga el fabricante y la norma aplicable. Fechas desconocidas en blanco, con la nota en Observaciones («sin etiqueta», «ilegible»).</p>' +
       '<div class="actions"><button class="btn" type="submit">Guardar</button>' +
       (nuevo ? '' : '<a class="btn ghost" href="#/inv/hist/nuevo/' + encodeURIComponent(reg.id) + '">+ Revisión</a><a class="btn ghost" href="#/inv/dup/' + encodeURIComponent(reg.id) + '">Duplicar</a><button class="btn ghost danger" type="button" id="b-del">Borrar</button>') +
@@ -212,19 +238,46 @@
       });
     };
     frm.addEventListener('input', refrescar); frm.addEventListener('change', refrescar); refrescar();
+    // Fotos: se trabaja en memoria y se guardan al pulsar «Guardar».
+    const fotos = (nuevo ? [] : await fotosDe(reg.id)).map((f) => Object.assign({}, f));
+    const borradas = [];
+    const urls = [];
+    const pintarFotos = () => {
+      urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+      $('#inv-fotos').innerHTML = fotos.length ? fotos.map((f, i) => { const u = URL.createObjectURL(f.blob); urls.push(u); return '<figure class="inv-foto"><img src="' + u + '" alt="Foto ' + (i + 1) + '"><figcaption><select data-i="' + i + '">' + ETQ.map((e) => '<option' + (e === f.etiqueta ? ' selected' : '') + '>' + e + '</option>').join('') + '</select><button type="button" class="btn small ghost danger" data-del="' + i + '">Quitar</button></figcaption></figure>'; }).join('') : '<p class="muted small">Sin fotos.</p>';
+      $('#f-dl').hidden = !fotos.length;
+    };
+    pintarFotos();
+    const anadir = async (files) => {
+      for (const file of files) {
+        try { const blob = await reducir(file); const n = fotos.reduce((m, f) => Math.max(m, f.n || 0), 0) + 1; fotos.push({ equipo: reg.id, n, blob, etiqueta: ETQ[Math.min(fotos.length, 2)], ts: Date.now() }); } catch (e) { C.toast(e.message); }
+      }
+      pintarFotos(); C.toast('Foto añadida. Pulsa «Guardar» para conservarla');
+    };
+    $('#f-cam').addEventListener('click', () => $('#f-cam-in').click());
+    $('#f-gal').addEventListener('click', () => $('#f-gal-in').click());
+    ['#f-cam-in', '#f-gal-in'].forEach((s) => $(s).addEventListener('change', (e) => { anadir(Array.from(e.target.files)); e.target.value = ''; }));
+    $('#inv-fotos').addEventListener('change', (e) => { if (e.target.dataset.i != null) fotos[Number(e.target.dataset.i)].etiqueta = e.target.value; e.stopPropagation(); });
+    $('#inv-fotos').addEventListener('click', (e) => { const i = e.target.dataset.del; if (i == null) return; const [f] = fotos.splice(Number(i), 1); if (f.id) borradas.push(f.id); pintarFotos(); });
+    $('#f-dl').addEventListener('click', () => fotos.forEach((f, i) => setTimeout(() => C.descargar(nombreFoto(reg.id, f.n), f.blob, 'image/jpeg'), i * 400)));
     frm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const o = leer(); delete o._c;
       if (!o.tipo) return C.toast('Elige el tipo de equipo');
       if (!esExtintor(o) && o.hoja === 'EM') { o.agente = ''; o.carga = o.carga === 'No aplica' ? o.carga : ''; o.fRetim = ''; }
+      if (fotos.length) o.foto = fotos.map((f) => nombreFoto(o.id, f.n) + ' (' + f.etiqueta.toLowerCase() + ')').join('; ');
+      else if (borradas.length) o.foto = '';
       o.ts = Date.now();
       await IDB.put('equipos', o);
-      C.toast('Guardado ' + o.id + ' · ' + calcular(o).alerta);
+      for (const id of borradas) await IDB.del('fotos', id);
+      for (const f of fotos) { const g = Object.assign({}, f, { equipo: o.id }); const k = await IDB.put('fotos', g); if (!f.id) f.id = k; }
+      C.toast('Guardado ' + o.id + ' · ' + calcular(o).alerta + (fotos.length ? ' · ' + fotos.length + ' foto' + (fotos.length > 1 ? 's' : '') : ''));
       location.hash = '#/inv';
     });
     if (!nuevo) $('#b-del').addEventListener('click', async () => {
-      if (!confirm('¿Borrar ' + reg.id + ' del inventario? Su historial de revisiones se conserva.')) return;
-      await IDB.del('equipos', reg.id); C.toast('Borrado'); location.hash = '#/inv';
+      if (!confirm('¿Borrar ' + reg.id + ' y sus fotos del inventario? Su historial de revisiones se conserva.')) return;
+      await IDB.del('equipos', reg.id); for (const f of await fotosDe(reg.id)) await IDB.del('fotos', f.id);
+      C.toast('Borrado'); location.hash = '#/inv';
     });
   }
 
@@ -309,15 +362,15 @@
   }
   async function importar(d, reemplazar) {
     if (!d) return { equipos: 0, historial: 0 };
-    if (reemplazar) { await IDB.clear('equipos'); await IDB.clear('historial'); }
+    if (reemplazar) { await IDB.clear('equipos'); await IDB.clear('historial'); } // las fotos no van en la copia: se conservan
     const act = await IDB.all('equipos'), actH = await IDB.all('historial');
     let ne = 0, nh = 0;
     for (const e of d.equipos) { const ya = act.find((r) => r.id === e.id); if (ya && ya.ts >= e.ts) continue; await IDB.put('equipos', e); ne++; }
     for (const h of d.historial) { if (actH.some((r) => r.ts === h.ts && r.equipo === h.equipo && r.fecha === h.fecha)) continue; await IDB.put('historial', h); nh++; }
     return { equipos: ne, historial: nh };
   }
-  async function contar() { return { equipos: (await IDB.all('equipos')).length, historial: (await IDB.all('historial')).length }; }
-  async function borrarTodo() { await IDB.clear('equipos'); await IDB.clear('historial'); }
+  async function contar() { return { equipos: (await IDB.all('equipos')).length, historial: (await IDB.all('historial')).length, fotos: (await IDB.all('fotos')).length }; }
+  async function borrarTodo() { await IDB.clear('equipos'); await IDB.clear('historial'); await IDB.clear('fotos'); }
 
   async function ruta(b) {
     const p = (b || '').split('/').map(decodeURIComponent);
